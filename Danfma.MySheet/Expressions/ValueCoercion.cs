@@ -11,8 +11,6 @@ namespace Danfma.MySheet.Expressions;
 /// </summary>
 internal static class ValueCoercion
 {
-    private static readonly NumberFormatInfo FormulaNumberFormat = new() { CurrencySymbol = "$" };
-
     /// <summary>Coerces to a number (Excel-style). <c>null</c> on success (value in <paramref name="number"/>),
     /// or the <see cref="Error"/> to propagate on failure.</summary>
     public static Error? CoerceToNumber(this in ComputedValue value, out double number)
@@ -34,7 +32,7 @@ internal static class ValueCoercion
 
             case ComputedValueKind.Text
                 when value.TryGetText(out var text)
-                    && double.TryParse(text, NumberStyles.Any, FormulaNumberFormat, out var parsed):
+                    && ExcelNumberText.TryParse(text, out var parsed):
                 number = parsed;
                 return null;
 

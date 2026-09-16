@@ -88,7 +88,7 @@ internal sealed class Criteria
             return new Criteria(op, numeric: false, 0, rest, nonBlank: true);
         }
 
-        if (double.TryParse(rest, NumberStyles.Any, CultureInfo.InvariantCulture, out var number))
+        if (ExcelNumberText.TryParse(rest, out var number))
         {
             return new Criteria(op, numeric: true, number, rest);
         }
@@ -131,7 +131,15 @@ internal sealed class Criteria
         }
         if (_numeric)
         {
-            if (!cellValue.TryGetNumber(out var cell))
+            double cell;
+            if (
+                !cellValue.TryGetNumber(out cell)
+                && (
+                    !cellValue.TryGetText(out var cellText)
+                    || cellText!.IndexOfAny('$', '€') < 0
+                    || !ExcelNumberText.TryParse(cellText, out cell)
+                )
+            )
             {
                 // A non-numeric cell only satisfies a numeric criterion under "<>".
                 return _op == Op.NotEqual;

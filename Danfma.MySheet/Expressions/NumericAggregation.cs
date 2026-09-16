@@ -419,14 +419,7 @@ internal static class NumericAggregation
 
             case ComputedValueKind.Text:
                 value.TryGetText(out var text);
-                if (
-                    double.TryParse(
-                        text,
-                        NumberStyles.Any,
-                        CultureInfo.InvariantCulture,
-                        out var parsed
-                    )
-                )
+                if (ExcelNumberText.TryParse(text!, out var parsed))
                 {
                     fold.Accept(parsed);
                 }
