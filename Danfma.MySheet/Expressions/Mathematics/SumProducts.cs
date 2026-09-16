@@ -33,13 +33,15 @@ public sealed partial record SumProduct(Expression[] Arguments) : Function
         }
         var length = ranges[0].Count;
 
-        // Every argument's cell count AND shape is known up front, so validate all dimensions before scanning
-        // any value — a mismatch is #VALUE! ahead of any cell error, exactly like the pre-refactor code.
+        // Every argument's cell count AND shape is known up front. Remember mismatches, but scan for element
+        // errors first: Excel lets an error inside any array outrank the eventual #VALUE! shape result.
         // The shape compared against is the FIRST KNOWN one, not argument 1's: a shapeless argument is
         // skipped and never becomes the pivot, or SUMPRODUCT(MyName,A1:A3,A1:C1) would compare nothing at
         // all and answer 125 where Excel answers #VALUE!.
         var knownRows = ranges[0].Rows;
         var knownColumns = ranges[0].Columns;
+        var shapeMismatch = false;
+        var longest = length;
 
         for (var a = 1; a < ranges.Length; a++)
         {
@@ -52,8 +54,10 @@ public sealed partial record SumProduct(Expression[] Arguments) : Function
 
             if (ranges[a].Count != length || !SameShape(knownRows, knownColumns, ranges[a]))
             {
-                return ComputedValue.Error(Error.Value);
+                shapeMismatch = true;
             }
+
+            longest = Math.Max(longest, ranges[a].Count);
 
             // Adopt the first rectangle seen; once one is known this leaves it alone, so every later shaped
             // argument is judged against that same rectangle.
@@ -66,7 +70,7 @@ public sealed partial record SumProduct(Expression[] Arguments) : Function
 
         var total = 0.0;
 
-        for (var i = 0; i < length; i++)
+        for (var i = 0; i < longest; i++)
         {
             var product = 1.0;
 
@@ -74,6 +78,11 @@ public sealed partial record SumProduct(Expression[] Arguments) : Function
             // scan order bit for bit.
             for (var a = 0; a < ranges.Length; a++)
             {
+                if (i >= ranges[a].Count)
+                {
+                    continue;
+                }
+
                 var cell = ranges[a].Next();
 
                 if (cell.TryGetError(out var cellError))
@@ -85,10 +94,13 @@ public sealed partial record SumProduct(Expression[] Arguments) : Function
                 product *= cell.TryGetNumber(out var number) ? number : 0;
             }
 
-            total += product;
+            if (!shapeMismatch)
+            {
+                total += product;
+            }
         }
 
-        return ComputedValue.Number(total);
+        return shapeMismatch ? ComputedValue.Error(Error.Value) : ComputedValue.Number(total);
     }
 
     // Does `other` agree with the rectangle already known to be required (rows x columns, 0 columns = none

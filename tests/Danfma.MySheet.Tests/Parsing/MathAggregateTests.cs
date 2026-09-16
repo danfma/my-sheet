@@ -106,13 +106,40 @@ public class MathAggregateTests
     }
 
     [Test]
-    public async Task SumProduct_ShapeMismatchIsReportedBeforeACellError()
+    public async Task SumProduct_CellErrorPrecedesShapeMismatch()
     {
-        // Dimension validation runs ahead of the value scan: a length mismatch is #VALUE! even when
-        // a cell error is also present in one of the arrays.
+        // Aspose.Cells 26.7.0 PLAIN/CSE returns #DIV/0!: before this fix the shape check returned #VALUE!
+        // without reading the element error.
         (string, object)[] cells = [("A1", 1), ("A2", "=1/0"), ("B1", 3), ("B2", 4), ("B3", 5)];
 
-        await Assert.That(Calc("=SUMPRODUCT(A1:A2,B1:B3)", cells)).IsEqualTo(ErrorValue.NotValue);
+        await Assert.That(Calc("=SUMPRODUCT(A1:A2,B1:B3)", cells)).IsEqualTo(ErrorValue.DivByZero);
+    }
+
+    [Test]
+    [Arguments("=SUMPRODUCT(A1:A3,B1:B2/0)", "#DIV/0!")]
+    [Arguments("=SUMPRODUCT(B1:B2/0,A1:A3)", "#DIV/0!")]
+    [Arguments("=SUMPRODUCT(A1:A3,{1,#N/A})", "#N/A")]
+    [Arguments("=SUMPRODUCT({1,#N/A},A1:A3)", "#N/A")]
+    [Arguments("=SUMPRODUCT(A1:A3,{#DIV/0!,#N/A})", "#DIV/0!")]
+    [Arguments("=SUMPRODUCT(A1:A3,B1:B2,C1:C2/0)", "#DIV/0!")]
+    public async Task SumProduct_ArrayElementErrorPrecedesShapeMismatch(
+        string formula,
+        string expected
+    )
+    {
+        // Aspose.Cells 26.7.0 PLAIN/CSE agrees on every row. Before this fix each returned #VALUE!.
+        var actual = Calc(
+            formula,
+            ("A1", 1),
+            ("A2", 2),
+            ("A3", 3),
+            ("B1", 1),
+            ("B2", 2),
+            ("C1", 1),
+            ("C2", 2)
+        );
+        var display = actual is ErrorValue error ? error.ErrorCode : actual?.ToString();
+        await Assert.That(display).IsEqualTo(expected);
     }
 
     [Test]
