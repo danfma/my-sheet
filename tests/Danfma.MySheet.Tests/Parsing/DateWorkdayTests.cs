@@ -86,13 +86,54 @@ public class DateWorkdayTests
     [Test]
     public async Task NetworkDaysIntl_InvalidWeekendArgs()
     {
-        // Invalid weekend number → #NUM!; malformed weekend string → #VALUE!.
+        // The Microsoft page says a malformed mask is #VALUE!, but Aspose.Cells 26.7.0 PLAIN/CSE says
+        // #NUM! for malformed and wrong-length masks. MySheet previously followed the page.
         await Assert
             .That(Calc("=NETWORKDAYS.INTL(DATE(2006,1,1),DATE(2006,1,31),8)"))
             .IsEqualTo(ErrorValue.Number);
         await Assert
             .That(Calc("=NETWORKDAYS.INTL(DATE(2006,1,1),DATE(2006,1,31),\"00X0011\")"))
-            .IsEqualTo(ErrorValue.NotValue);
+            .IsEqualTo(ErrorValue.Number);
+        await Assert
+            .That(Calc("=NETWORKDAYS.INTL(45362,45376,\"000011\")"))
+            .IsEqualTo(ErrorValue.Number);
+    }
+
+    [Test]
+    public async Task WorkdayIntl_ZeroDaysPrecedesWeekendValidation()
+    {
+        // Aspose.Cells 26.7.0 PLAIN/CSE returns the start before validating any weekend representation.
+        await Assert.That(Num(Calc("=WORKDAY.INTL(45366,0,\"00X0011\")"))).IsEqualTo(45366d);
+        await Assert.That(Num(Calc("=WORKDAY.INTL(45366,0,0)"))).IsEqualTo(45366d);
+    }
+
+    [Test]
+    public async Task WorkdayFamily_ValidatesEveryHolidayValue()
+    {
+        // Aspose.Cells 26.7.0 PLAIN/CSE: the maximum date serial is valid; one beyond it and extreme values
+        // are #NUM!, while a Boolean holiday is #VALUE!. MySheet previously ignored the latter three.
+        await Assert.That(Num(Calc("=NETWORKDAYS(45362,45363,2958465)"))).IsEqualTo(2d);
+        foreach (
+            var function in new[]
+            {
+                "NETWORKDAYS(45362,45363,2958466)",
+                "NETWORKDAYS.INTL(45362,45363,1,3000000000)",
+                "WORKDAY(45362,1,1E308)",
+                "WORKDAY.INTL(45362,1,1,3000000000)",
+            }
+        )
+        {
+            await Assert.That(Calc($"={function}")).IsEqualTo(ErrorValue.Number);
+        }
+
+        await Assert.That(Calc("=NETWORKDAYS(45362,45363,TRUE)")).IsEqualTo(ErrorValue.NotValue);
+        await Assert.That(Calc("=WORKDAY.INTL(45362,1,1,TRUE)")).IsEqualTo(ErrorValue.NotValue);
+
+        (string, string)[] range = [("A1", "=45363"), ("A2", "=3000000000")];
+        await Assert
+            .That(Calc("=NETWORKDAYS(45362,45363,A1:A2)", range))
+            .IsEqualTo(ErrorValue.Number);
+        await Assert.That(Calc("=WORKDAY(45362,1,A1:A2)", range)).IsEqualTo(ErrorValue.Number);
     }
 
     [Test]

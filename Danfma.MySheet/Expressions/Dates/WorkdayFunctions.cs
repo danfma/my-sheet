@@ -27,7 +27,7 @@ internal readonly struct WeekendSchedule(bool[] weekend)
 
     /// <summary>
     /// Builds a schedule from the optional <c>[weekend]</c> argument. A 7-character text is the mask
-    /// (Monday→Sunday, '1' = non-working; malformed → <see cref="Error.Value"/>); otherwise a weekend
+    /// (Monday→Sunday, '1' = non-working; malformed → <see cref="Error.Num"/>); otherwise a weekend
     /// number 1..7 (two-day weekends) or 11..17 (single-day), anything else → <see cref="Error.Num"/>.
     /// </summary>
     public static Error? FromArgument(in ComputedValue argument, out WeekendSchedule schedule)
@@ -38,7 +38,7 @@ internal readonly struct WeekendSchedule(bool[] weekend)
         {
             if (text.Length != 7)
             {
-                return Error.Value;
+                return Error.Num;
             }
 
             var mask = new bool[7];
@@ -53,7 +53,7 @@ internal readonly struct WeekendSchedule(bool[] weekend)
                     case '0':
                         break;
                     default:
-                        return Error.Value;
+                        return Error.Num;
                 }
             }
 
@@ -107,12 +107,27 @@ internal static class WorkdayMath
                 continue;
             }
 
-            if (value.CoerceToNumber(out var serial) is { } error)
+            double serial;
+
+            if (value.TryGetText(out var text))
+            {
+                if (!DateTextParser.TryParseDate(text, out var date))
+                {
+                    return Error.Value;
+                }
+
+                serial = DateSerial.FromDateTime(date);
+            }
+            else if (value.Kind == ComputedValueKind.Boolean)
+            {
+                return Error.Value;
+            }
+            else if (value.CoerceToNumber(out serial) is { } error)
             {
                 return error;
             }
 
-            if (serial < 0d)
+            if (!double.IsFinite(serial) || serial < 0d || serial > DateSerial.MaxSerial)
             {
                 return Error.Num;
             }
@@ -445,6 +460,16 @@ public sealed partial record WorkdayIntl(Expression[] Arguments) : Function
         if (Arguments[1].Evaluate(context).CoerceToNumber(out var daysArg) is { } daysError)
         {
             return ComputedValue.Error(daysError);
+        }
+
+        if (Math.Truncate(daysArg) == 0d)
+        {
+            if (DateSerial.ToDateTime(startSerial, out _) is { } zeroStartRange)
+            {
+                return ComputedValue.Error(zeroStartRange);
+            }
+
+            return ComputedValue.Number(Math.Floor(startSerial));
         }
 
         var schedule = WeekendSchedule.Default;
