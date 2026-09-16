@@ -4,150 +4,88 @@ namespace Danfma.MySheet.Expressions;
 
 /// <summary>
 /// Parses Excel formula number text using the invariant grammar measured against Aspose.Cells 26.7.0.
-/// Leading/trailing ASCII spaces are ignored (tabs are not). One leading <c>$</c> or <c>€</c> may precede
-/// accounting parentheses, while euro may also occur immediately before or after their closing parenthesis.
-/// A sign may combine with currency but not parentheses. Parentheses, including an unmatched opening one,
-/// negate the value. With one comma, the final group has 2-5 digits without a decimal suffix and exactly 3
-/// with one; with multiple commas, the first group has 1-4 digits and every later group has exactly 3.
-/// Exponent notation is limited to -308..307; subnormal results at or below 1e-308 flush to zero, while
-/// smaller nonzero text is rejected. One trailing percent, inside or outside parentheses, divides by 100;
-/// currency and percent cannot be combined. Date, time, fraction and Boolean text remain dedicated concerns.
+/// The scanner consumes these slots once, from left to right: spaces, sign, spaces, currency, spaces,
+/// sign, spaces, opening parenthesis, currency, spaces, number, spaces, inner percent/euro, spaces,
+/// closing parenthesis, spaces, outer percent/euro, spaces. A second closing parenthesis is accepted,
+/// as measured. At most one sign, currency and percent are allowed; sign plus parentheses, currency
+/// plus percent, trailing dollar, nested parentheses and unconsumed characters are rejected.
+/// Grouped integers require a nonzero first group, three-digit middle groups, and a 2-5 digit final
+/// group (exactly three with a decimal). Effective scientific exponents must be -308..307; values at
+/// 1e-308 flush to zero, smaller exponent forms are rejected, and plain decimal underflow becomes zero.
+/// Inputs up to 256 characters normalize on the stack; longer inputs use a heap buffer.
 /// </summary>
 internal static class ExcelNumberText
 {
     public static bool TryParse(string text, out double number)
     {
         var span = text.AsSpan();
-        while (!span.IsEmpty && span[0] == ' ')
-            span = span[1..];
-        while (!span.IsEmpty && span[^1] == ' ')
-            span = span[..^1];
-
-        if (span.IsEmpty)
-        {
-            number = 0;
-            return false;
-        }
+        var position = 0;
+        SkipSpaces(span, ref position);
 
         var sign = 1;
-        var hasSign = false;
-        if (span[0] is '+' or '-')
-        {
-            hasSign = true;
-            sign = span[0] == '-' ? -1 : 1;
-            span = span[1..];
-        }
+        var signCount = 0;
+        ConsumeSign(span, ref position, ref sign, ref signCount);
+        SkipSpaces(span, ref position);
 
-        var currency = false;
-        if (!span.IsEmpty && span[0] is '$' or '€')
-        {
-            currency = true;
-            span = span[1..];
-            while (!span.IsEmpty && span[0] == ' ')
-                span = span[1..];
-            if (!span.IsEmpty && span[0] is '+' or '-')
-            {
-                hasSign = true;
-                sign *= span[0] == '-' ? -1 : 1;
-                span = span[1..];
-            }
-        }
+        var currencyCount = 0;
+        var hasDollar = false;
+        ConsumeCurrency(span, ref position, ref currencyCount, ref hasDollar);
+        SkipSpaces(span, ref position);
 
-        var negativeParentheses = !span.IsEmpty && span[0] == '(';
-        if (negativeParentheses)
-        {
-            if (hasSign)
-            {
-                number = 0;
-                return false;
-            }
-            span = span[1..];
-            if (!span.IsEmpty && span[0] is '$' or '€')
-            {
-                currency = true;
-                span = span[1..];
-            }
-        }
+        ConsumeSign(span, ref position, ref sign, ref signCount);
+        SkipSpaces(span, ref position);
 
-        var percent = false;
-        var closedParentheses = negativeParentheses && !span.IsEmpty && span[^1] == ')';
-        if (closedParentheses)
-            span = span[..^1];
+        var parentheses = Consume(span, ref position, '(');
+        ConsumeCurrency(span, ref position, ref currencyCount, ref hasDollar);
+        SkipSpaces(span, ref position);
 
-        if (negativeParentheses && !closedParentheses && span.Length >= 2 && span[^2] == ')')
-        {
-            var outerAdornment = span[^1];
-            span = span[..^1];
-            if (outerAdornment == '%')
-                percent = true;
-            else if (outerAdornment == '€')
-                currency = true;
-            else
-            {
-                number = 0;
-                return false;
-            }
-            span = span[..^1];
-            closedParentheses = true;
-        }
+        var numberStart = position;
+        while (position < span.Length && IsNumberCharacter(span[position]))
+            position++;
+        var literal = span[numberStart..position];
 
-        while (negativeParentheses && !span.IsEmpty && span[^1] == ' ')
-            span = span[..^1];
+        SkipSpaces(span, ref position);
+        var percentCount = 0;
+        ConsumeSuffixAdornment(span, ref position, ref currencyCount, ref percentCount);
+        SkipSpaces(span, ref position);
 
-        if (!span.IsEmpty && span[^1] is '%' or '€')
-        {
-            var innerAdornment = span[^1];
-            span = span[..^1];
-            if (innerAdornment == '%')
-                percent = true;
-            else
-                currency = true;
-        }
+        var closedParentheses = parentheses && Consume(span, ref position, ')');
+        SkipSpaces(span, ref position);
+        ConsumeSuffixAdornment(span, ref position, ref currencyCount, ref percentCount);
+        SkipSpaces(span, ref position);
 
-        if (!negativeParentheses && !span.IsEmpty && span[^1] is '%' or '€')
-        {
-            var adornment = span[^1];
-            span = span[..^1];
-            if (adornment == '%')
-                percent = true;
-            else
-                currency = true;
-        }
+        // Aspose accepts one surplus accounting close, but no other unmatched punctuation.
+        if (closedParentheses && Consume(span, ref position, ')'))
+            SkipSpaces(span, ref position);
 
-        while (!span.IsEmpty && span[^1] == ' ')
-            span = span[..^1];
-
-        if ((currency && percent) || span.IsEmpty || span.IndexOfAny("$€%()") >= 0)
+        if (
+            position != span.Length
+            || literal.IsEmpty
+            || signCount > 1
+            || currencyCount > 1
+            || percentCount > 1
+            || (parentheses && signCount != 0)
+            || (currencyCount != 0 && percentCount != 0)
+            || (hasDollar && currencyCount != 1)
+        )
         {
             number = 0;
             return false;
         }
 
-        var exponent = span.IndexOfAny('e', 'E');
-        var mantissa = exponent >= 0 ? span[..exponent] : span;
-        if (exponent >= 0)
+        var exponentMarker = literal.IndexOfAny('e', 'E');
+        var mantissa = exponentMarker >= 0 ? literal[..exponentMarker] : literal;
+        var exponentValue = 0;
+        if (
+            exponentMarker >= 0
+            && (
+                !TryParseExponent(literal[(exponentMarker + 1)..], out exponentValue)
+                || literal[(exponentMarker + 1)..].IndexOfAny('e', 'E') >= 0
+            )
+        )
         {
-            var exponentPart = span[(exponent + 1)..];
-            if (
-                !IsDigitsWithOptionalSign(exponentPart)
-                || span[(exponent + 1)..].IndexOfAny('e', 'E') >= 0
-            )
-            {
-                number = 0;
-                return false;
-            }
-            if (
-                !int.TryParse(
-                    exponentPart,
-                    NumberStyles.AllowLeadingSign,
-                    CultureInfo.InvariantCulture,
-                    out var exponentValue
-                ) || exponentValue is < -308 or > 307
-            )
-            {
-                number = 0;
-                return false;
-            }
+            number = 0;
+            return false;
         }
 
         var decimalPoint = mantissa.IndexOf('.');
@@ -159,22 +97,20 @@ internal static class ExcelNumberText
 
         var integer = decimalPoint >= 0 ? mantissa[..decimalPoint] : mantissa;
         var fraction = decimalPoint >= 0 ? mantissa[(decimalPoint + 1)..] : default;
-        if ((integer.IsEmpty && fraction.IsEmpty) || !AllDigits(fraction))
-        {
-            number = 0;
-            return false;
-        }
-
-        if (!ValidInteger(integer, decimalPoint >= 0))
+        if (
+            (integer.IsEmpty && fraction.IsEmpty)
+            || !AllDigits(fraction)
+            || !ValidInteger(integer, decimalPoint >= 0)
+        )
         {
             number = 0;
             return false;
         }
 
         Span<char> normalized =
-            span.Length <= 256 ? stackalloc char[span.Length] : new char[span.Length];
+            literal.Length <= 256 ? stackalloc char[literal.Length] : new char[literal.Length];
         var length = 0;
-        foreach (var c in span)
+        foreach (var c in literal)
             if (c != ',')
                 normalized[length++] = c;
 
@@ -184,22 +120,135 @@ internal static class ExcelNumberText
                 NumberStyles.Float,
                 CultureInfo.InvariantCulture,
                 out number
-            )
+            ) || !double.IsFinite(number)
         )
             return false;
 
-        if (!double.IsFinite(number))
-            return false;
+        if (exponentMarker >= 0)
+        {
+            var effectiveExponent = EffectiveExponent(mantissa, exponentValue);
+            if (effectiveExponent is < -308 or > 307)
+                return false;
+            if (number is > 0 and <= 1e-308)
+                number = 0;
+        }
 
-        if (number is > 0 and <= 1e-308)
-            number = number == 1e-308 ? 0 : double.NaN;
-        if (double.IsNaN(number))
-            return false;
-
-        number *= sign * (negativeParentheses ? -1 : 1);
-        if (percent)
+        number *= sign * (parentheses ? -1 : 1);
+        if (percentCount != 0)
             number /= 100;
         return true;
+    }
+
+    private static void SkipSpaces(ReadOnlySpan<char> span, ref int position)
+    {
+        while (position < span.Length && span[position] == ' ')
+            position++;
+    }
+
+    private static bool Consume(ReadOnlySpan<char> span, ref int position, char expected)
+    {
+        if (position >= span.Length || span[position] != expected)
+            return false;
+        position++;
+        return true;
+    }
+
+    private static void ConsumeSign(
+        ReadOnlySpan<char> span,
+        ref int position,
+        ref int sign,
+        ref int signCount
+    )
+    {
+        if (position >= span.Length || span[position] is not ('+' or '-'))
+            return;
+        signCount++;
+        if (span[position++] == '-')
+            sign = -sign;
+    }
+
+    private static void ConsumeCurrency(
+        ReadOnlySpan<char> span,
+        ref int position,
+        ref int currencyCount,
+        ref bool hasDollar
+    )
+    {
+        if (position >= span.Length || span[position] is not ('$' or '€'))
+            return;
+        currencyCount++;
+        hasDollar |= span[position++] == '$';
+    }
+
+    private static void ConsumeSuffixAdornment(
+        ReadOnlySpan<char> span,
+        ref int position,
+        ref int currencyCount,
+        ref int percentCount
+    )
+    {
+        if (position >= span.Length)
+            return;
+        if (span[position] == '%')
+        {
+            percentCount++;
+            position++;
+        }
+        else if (span[position] == '€')
+        {
+            currencyCount++;
+            position++;
+        }
+    }
+
+    private static bool IsNumberCharacter(char value) =>
+        value is >= '0' and <= '9' or ',' or '.' or 'e' or 'E' or '+' or '-';
+
+    private static bool TryParseExponent(ReadOnlySpan<char> exponent, out int value)
+    {
+        var sign = 1;
+        if (!exponent.IsEmpty && exponent[0] is '+' or '-')
+        {
+            sign = exponent[0] == '-' ? -1 : 1;
+            exponent = exponent[1..];
+        }
+        if (exponent.IsEmpty || !AllDigits(exponent))
+        {
+            value = 0;
+            return false;
+        }
+
+        value = 0;
+        foreach (var digit in exponent)
+        {
+            if (value > 1000)
+                return false;
+            value = value * 10 + digit - '0';
+        }
+        value *= sign;
+        return true;
+    }
+
+    private static int EffectiveExponent(ReadOnlySpan<char> mantissa, int exponent)
+    {
+        var decimalPoint = mantissa.IndexOf('.');
+        var firstNonzero = -1;
+        var digitsBeforeDecimal = decimalPoint < 0 ? mantissa.Length : decimalPoint;
+        var digitIndex = 0;
+        foreach (var value in mantissa)
+        {
+            if (value == ',')
+                continue;
+            if (value == '.')
+            {
+                digitsBeforeDecimal = digitIndex;
+                continue;
+            }
+            if (firstNonzero < 0 && value != '0')
+                firstNonzero = digitIndex;
+            digitIndex++;
+        }
+        return firstNonzero < 0 ? exponent : exponent + digitsBeforeDecimal - firstNonzero - 1;
     }
 
     private static bool ValidInteger(ReadOnlySpan<char> integer, bool hasDecimal)
@@ -214,7 +263,6 @@ internal static class ExcelNumberText
             return false;
 
         var remaining = integer[(comma + 1)..];
-        var hasMultipleCommas = remaining.IndexOf(',') >= 0;
         while (true)
         {
             var next = remaining.IndexOf(',');
@@ -222,24 +270,14 @@ internal static class ExcelNumberText
             var isLast = next < 0;
             if (
                 !AllDigits(group)
-                || (hasMultipleCommas && (comma > 4 || group.Length != 3))
-                || (
-                    !hasMultipleCommas
-                    && (group.Length is < 2 or > 5 || (hasDecimal && group.Length != 3))
-                )
+                || (!isLast && group.Length != 3)
+                || (isLast && (group.Length is < 2 or > 5 || (hasDecimal && group.Length != 3)))
             )
                 return false;
             if (isLast)
                 return true;
             remaining = remaining[(next + 1)..];
         }
-    }
-
-    private static bool IsDigitsWithOptionalSign(ReadOnlySpan<char> span)
-    {
-        if (!span.IsEmpty && span[0] is '+' or '-')
-            span = span[1..];
-        return !span.IsEmpty && AllDigits(span);
     }
 
     private static bool AllDigits(ReadOnlySpan<char> span)

@@ -5,6 +5,9 @@ namespace Danfma.MySheet.Tests.Parsing;
 
 public class ExcelNumberTextTests
 {
+    private const string TinyDecimal =
+        "0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001";
+
     private static object? Calc(string formula, params (string Id, object Value)[] cells)
     {
         var workbook = new Workbook();
@@ -23,29 +26,195 @@ public class ExcelNumberTextTests
     }
 
     [Test]
-    [Arguments("5$", null)]
+    [Arguments("5", 5.0)]
+    [Arguments("-5", -5.0)]
+    [Arguments("+5", 5.0)]
+    [Arguments("5.", 5.0)]
+    [Arguments(".5", 0.5)]
+    [Arguments("1e3", 1000.0)]
+    [Arguments("1E-3", 0.001)]
+    [Arguments("1e", null)]
+    [Arguments("  5  ", 5.0)]
+    [Arguments("5 5", null)]
     [Arguments("\t5\t", null)]
-    [Arguments("1,2,3", null)]
-    [Arguments("1,00,000", null)]
-    [Arguments("5,", null)]
-    [Arguments("1,0", null)]
-    [Arguments("0,00", null)]
-    [Arguments("5%", 0.05)]
-    [Arguments("5 %", 0.05)]
-    [Arguments("-5%", -0.05)]
-    [Arguments("1e2%", 1.0)]
+    [Arguments("(5)", -5.0)]
+    [Arguments("-(5)", null)]
+    [Arguments("(-5)", null)]
+    [Arguments("5-", null)]
+    [Arguments("(5", -5.0)]
+    [Arguments("$5", 5.0)]
+    [Arguments("5$", null)]
+    [Arguments("-$5", -5.0)]
+    [Arguments("$-5", -5.0)]
+    [Arguments("($5)", -5.0)]
+    [Arguments("$ 5", 5.0)]
+    [Arguments("$$5", null)]
     [Arguments("€5", 5.0)]
     [Arguments("5€", 5.0)]
     [Arguments("-€5", -5.0)]
+    [Arguments("£5", null)]
+    [Arguments("¥5", null)]
+    [Arguments("R$5", null)]
+    [Arguments("¤5", null)]
+    [Arguments("1,000", 1000.0)]
+    [Arguments("1,000,000", 1000000.0)]
+    [Arguments("10,00", 1000.0)]
+    [Arguments("1,2,3", null)]
+    [Arguments("1,00,000", null)]
+    [Arguments(",5", null)]
+    [Arguments("5,", null)]
+    [Arguments("1,000.5", 1000.5)]
+    [Arguments("1.000,5", null)]
+    [Arguments("$1,000.50", 1000.5)]
+    [Arguments("5%", 0.05)]
+    [Arguments("%5", null)]
+    [Arguments("5 %", 0.05)]
+    [Arguments("-5%", -0.05)]
+    [Arguments("$5%", null)]
+    [Arguments("5%%", null)]
+    [Arguments("50%*", null)]
+    [Arguments("1e2%", 1.0)]
+    [Arguments("TRUE", null)]
+    [Arguments("", null)]
+    [Arguments("0x10", null)]
+    [Arguments("1,0", null)]
+    [Arguments("1,00", 100.0)]
+    [Arguments("1,0000", 10000.0)]
+    [Arguments("12,34", 1234.0)]
+    [Arguments("123,45", 12345.0)]
+    [Arguments("1234,56", 123456.0)]
+    [Arguments("12,345,67", 1234567.0)]
+    [Arguments("0,00", null)]
+    [Arguments("€ 5", 5.0)]
+    [Arguments("5 €", 5.0)]
+    [Arguments("€5%", null)]
     [Arguments("(€5)", -5.0)]
-    [Arguments("(5", -5.0)]
+    [Arguments("€-5", -5.0)]
+    [Arguments("(5%)", -0.05)]
+    [Arguments("+$5", 5.0)]
+    [Arguments("+€5", 5.0)]
+    [Arguments("1,23,456", null)]
+    [Arguments("123,4,56", null)]
+    [Arguments("1e999", null)]
+    [Arguments("-1e999", null)]
+    [Arguments("1e-999", null)]
+    [Arguments("Infinity", null)]
+    [Arguments("NaN", null)]
+    [Arguments("∞", null)]
+    [Arguments("1,000e3", 1000000.0)]
+    [Arguments("1e3,000", null)]
+    [Arguments("1,000.", 1000.0)]
+    [Arguments(".5%", 0.005)]
+    [Arguments("5.%", 0.05)]
+    [Arguments("-.5", -0.5)]
+    [Arguments("(.5)", -0.5)]
+    [Arguments("$1,000,000.00", 1000000.0)]
+    [Arguments("1,000,000,0", null)]
+    [Arguments("10,000,00", 1000000.0)]
+    [Arguments("1234,567", 1234567.0)]
+    [Arguments("12345,67", 1234567.0)]
+    [Arguments("0,50", null)]
+    [Arguments("01,000", 1000.0)]
+    [Arguments("−5", null)]
+    [Arguments("5 ", null)]
+    [Arguments("５", null)]
+    [Arguments("5 $", null)]
+    [Arguments("$5 ", 5.0)]
+    [Arguments("( 5 )", -5.0)]
+    [Arguments("(5 )", -5.0)]
+    [Arguments("((5))", null)]
+    [Arguments("$(5)", -5.0)]
+    [Arguments("(-$5)", null)]
+    [Arguments("(5)%", -0.05)]
+    [Arguments("1e308", null)]
+    [Arguments("1.8e308", null)]
+    [Arguments("1e309", null)]
+    [Arguments("1e-307", 1e-307)]
+    [Arguments("1e-308", 0.0)]
+    [Arguments("2.3e-308", 2.3e-308)]
+    [Arguments("1e-320", null)]
+    [Arguments("0e999", null)]
+    [Arguments("0e-999", null)]
+    [Arguments("0.000e-999", null)]
+    [Arguments("1,22", 122.0)]
+    [Arguments("111111,22222", 11111122222.0)]
+    [Arguments("1,222.5", 1222.5)]
+    [Arguments("1,22.5", null)]
+    [Arguments("1,2222.5", null)]
+    [Arguments("1,222,333", 1222333.0)]
+    [Arguments("1,22,333", null)]
+    [Arguments("1,2222,333", null)]
+    [Arguments("0,000", null)]
+    [Arguments("00,000", null)]
+    [Arguments("$ (5)", -5.0)]
+    [Arguments("($5)%", null)]
+    [Arguments("$(5)%", null)]
+    [Arguments("-(5)%", null)]
+    [Arguments("€(5)", -5.0)]
+    [Arguments("(5)€", -5.0)]
+    [Arguments("(5€)", -5.0)]
+    [Arguments("$((5))", null)]
+    [Arguments("-$(5)", null)]
+    [Arguments("$-(5)", null)]
+    [Arguments("(5)$", null)]
+    [Arguments("% (5)", null)]
+    [Arguments("5€€", null)]
+    [Arguments("$5€", null)]
+    [Arguments("€5€", null)]
+    [Arguments("€(5)€", null)]
+    [Arguments("(5%)%", null)]
+    [Arguments("(5€)€", null)]
+    [Arguments("(€5€)", null)]
+    [Arguments("($5)€", null)]
+    [Arguments("(5%)€", null)]
+    [Arguments("5%€", null)]
+    [Arguments("5€%", null)]
+    [Arguments("(5)%%", null)]
+    [Arguments("(5))", -5.0)]
+    [Arguments("( 5 )%", -0.05)]
+    [Arguments("(5) %", -0.05)]
+    [Arguments("(5 %)", -0.05)]
+    [Arguments("$  5", 5.0)]
+    [Arguments("- 5", -5.0)]
+    [Arguments("-  $5", -5.0)]
+    [Arguments("$ -5", -5.0)]
+    [Arguments("(  5)", -5.0)]
+    [Arguments("10e307", null)]
+    [Arguments("0.1e308", 1e307)]
+    [Arguments("9.99e307", 9.99e307)]
+    [Arguments("99999e303", 9.9999e307)]
+    [Arguments("100e-310", 0.0)]
+    [Arguments("0.01e-306", 0.0)]
+    [Arguments("1000e-311", 0.0)]
+    [Arguments("0.5e-307", 5e-308)]
+    [Arguments("1e0307", 1e307)]
+    [Arguments("1e+307", 1e307)]
+    [Arguments("1e-0308", 0.0)]
+    [Arguments(TinyDecimal, 0.0)]
+    [Arguments("12345,678,901", 12345678901.0)]
+    [Arguments("123456,789,012", 123456789012.0)]
+    [Arguments("1,000,00", 100000.0)]
+    [Arguments("1,000,0000", 10000000.0)]
+    [Arguments("1,000,00000", 100000000.0)]
+    [Arguments("1,000,0", null)]
+    [Arguments("1,000,00.5", null)]
+    [Arguments("1,000,000.5", 1000000.5)]
+    [Arguments("12,345,67.5", null)]
+    [Arguments("1,000,000,00", 100000000.0)]
+    [Arguments("1,000,000,0000", 10000000000.0)]
+    [Arguments("1,000,000,00000", 100000000000.0)]
+    [Arguments("12,34,567", null)]
+    [Arguments("0,000,000", null)]
+    [Arguments("01,000,000", 1000000.0)]
+    [Arguments("1,000,", null)]
+    [Arguments(",000", null)]
     public async Task ArithmeticTextCoercion_MatchesMeasuredExcelGrammar(
         string text,
         double? expected
     )
     {
-        // Aspose.Cells 26.7.0 PLAIN/CSE agree for every row. Before this parser: trailing currency,
-        // malformed grouping and tabs produced numbers; percent/euro/unclosed accounting did not.
+        // Aspose.Cells 26.7.0 PLAIN/CSE agree for every row. Date, time, fraction, and the
+        // large-integer #NUM! distinction are excluded because they require separate result channels.
         var result = Calc($"=\"{text}\"*1");
         if (expected is { } number)
         {
@@ -92,28 +261,6 @@ public class ExcelNumberTextTests
     }
 
     [Test]
-    [Arguments("1e308", null)]
-    [Arguments("1.8e308", null)]
-    [Arguments("1e309", null)]
-    [Arguments("1e-307", 1e-307)]
-    [Arguments("1e-308", 0.0)]
-    [Arguments("2.3e-308", 2.3e-308)]
-    [Arguments("1e-320", null)]
-    [Arguments("0e999", null)]
-    [Arguments("0e-999", null)]
-    [Arguments("0.000e-999", null)]
-    public async Task ArithmeticTextCoercion_RejectsOutOfRangeExponentText(
-        string text,
-        double? expected
-    )
-    {
-        // Before: overflow produced Infinity, 1e-320 stayed subnormal, zero with an out-of-range
-        // exponent was accepted, and 1e-308 stayed subnormal instead of Excel's flushed zero.
-        var result = Calc($"=\"{text}\"*1");
-        await Assert.That(result).IsEqualTo(expected is { } number ? number : ErrorValue.NotValue);
-    }
-
-    [Test]
     public async Task ArithmeticTextCoercion_EnforcesFiniteIntegerBoundary()
     {
         // Aspose 26.7.0: 309 digits is #NUM! (represented as #VALUE! by the Boolean parser API),
@@ -131,56 +278,6 @@ public class ExcelNumberTextTests
         await Assert
             .That(Calc($"=\"{new string('9', 100_000)}\"*1"))
             .IsEqualTo(ErrorValue.NotValue);
-    }
-
-    [Test]
-    [Arguments("1,22", 122.0)]
-    [Arguments("111111,22222", 11111122222.0)]
-    [Arguments("1,222.5", 1222.5)]
-    [Arguments("1,22.5", null)]
-    [Arguments("1,2222.5", null)]
-    [Arguments("1,222,333", 1222333.0)]
-    [Arguments("1,22,333", null)]
-    [Arguments("1,2222,333", null)]
-    [Arguments("0,000", null)]
-    [Arguments("00,000", null)]
-    [Arguments("01,000", 1000.0)]
-    public async Task ArithmeticTextCoercion_MatchesMeasuredGroupingBoundaries(
-        string text,
-        double? expected
-    )
-    {
-        // Before: one-comma first groups longer than four digits were rejected; the other boundaries
-        // pin the measured rule so loosening it cannot silently admit malformed grouping.
-        var result = Calc($"=\"{text}\"*1");
-        await Assert.That(result).IsEqualTo(expected is { } number ? number : ErrorValue.NotValue);
-    }
-
-    [Test]
-    [Arguments("$(5)", -5.0)]
-    [Arguments("$ (5)", -5.0)]
-    [Arguments("($5)", -5.0)]
-    [Arguments("(5)%", -0.05)]
-    [Arguments("(5%)", -0.05)]
-    [Arguments("€(5)", -5.0)]
-    [Arguments("(5)€", -5.0)]
-    [Arguments("(5€)", -5.0)]
-    [Arguments("($5)%", null)]
-    [Arguments("$(5)%", null)]
-    [Arguments("-(5)%", null)]
-    [Arguments("$((5))", null)]
-    [Arguments("-$(5)", null)]
-    [Arguments("$-(5)", null)]
-    [Arguments("(5)$", null)]
-    [Arguments("% (5)", null)]
-    public async Task ArithmeticTextCoercion_MatchesMeasuredAdornmentOrder(
-        string text,
-        double? expected
-    )
-    {
-        // Before: $(5), $ (5), (5)%, (5%), euro/parenthesis combinations were rejected.
-        var result = Calc($"=\"{text}\"*1");
-        await Assert.That(result).IsEqualTo(expected is { } number ? number : ErrorValue.NotValue);
     }
 
     [Test]
