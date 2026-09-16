@@ -94,6 +94,16 @@ public class DateConstructionTests
     }
 
     [Test]
+    [Arguments("12 Mar 2024")]
+    [Arguments("12 March 2024")]
+    [Arguments("12 Mar 2024 10:00")]
+    public async Task DateValue_ParsesDayMonthNameFormats(string text)
+    {
+        // Aspose.Cells 26.7.0 PLAIN/CSE returns 45363; MySheet previously returned #VALUE!.
+        await Assert.That(Num(Calc($"=DATEVALUE(\"{text}\")"))).IsEqualTo(45363d);
+    }
+
+    [Test]
     public async Task DateValue_UnparseableIsValueError()
     {
         await Assert.That(Calc("=DATEVALUE(\"not a date\")")).IsEqualTo(ErrorValue.NotValue);

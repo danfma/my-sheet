@@ -137,6 +137,38 @@ public class DateWorkdayTests
     }
 
     [Test]
+    [Arguments("NETWORKDAYS", "12 Mar 2024", 10)]
+    [Arguments("NETWORKDAYS", "12 March 2024", 10)]
+    [Arguments("NETWORKDAYS", "12 Mar 2024 10:00", 10)]
+    [Arguments("NETWORKDAYS.INTL", "12 Mar 2024", 10)]
+    [Arguments("NETWORKDAYS.INTL", "12 March 2024", 10)]
+    [Arguments("NETWORKDAYS.INTL", "12 Mar 2024 10:00", 10)]
+    [Arguments("WORKDAY", "12 Mar 2024", 45370)]
+    [Arguments("WORKDAY", "12 March 2024", 45370)]
+    [Arguments("WORKDAY", "12 Mar 2024 10:00", 45370)]
+    [Arguments("WORKDAY.INTL", "12 Mar 2024", 45370)]
+    [Arguments("WORKDAY.INTL", "12 March 2024", 45370)]
+    [Arguments("WORKDAY.INTL", "12 Mar 2024 10:00", 45370)]
+    public async Task WorkdayFamily_ParsesDayMonthNameHolidayText(
+        string function,
+        string holiday,
+        double expected
+    )
+    {
+        // Aspose.Cells 26.7.0 PLAIN/CSE agrees; MySheet previously returned #VALUE! for every row.
+        var formula = function switch
+        {
+            "NETWORKDAYS" => $"=NETWORKDAYS(45362,45376,\"{holiday}\")",
+            "NETWORKDAYS.INTL" => $"=NETWORKDAYS.INTL(45362,45376,1,\"{holiday}\")",
+            "WORKDAY" => $"=WORKDAY(45362,5,\"{holiday}\")",
+            "WORKDAY.INTL" => $"=WORKDAY.INTL(45362,5,1,\"{holiday}\")",
+            _ => throw new ArgumentOutOfRangeException(nameof(function)),
+        };
+
+        await Assert.That(Num(Calc(formula))).IsEqualTo(expected);
+    }
+
+    [Test]
     public async Task Workday_MatchesTheDocExamples()
     {
         // WORKDAY page: start 10/1/2008, 151 days → 4/30/2009; with holidays 11/26/2008,12/4/2008,1/21/2009

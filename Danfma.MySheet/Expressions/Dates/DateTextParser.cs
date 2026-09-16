@@ -13,7 +13,7 @@ internal static class DateTextParser
     private const DateTimeStyles Styles =
         DateTimeStyles.AllowWhiteSpaces | DateTimeStyles.NoCurrentDateDefault;
 
-    // Date formats (ISO with '-' or '/', US M/d/yyyy, and the d-MMM-yyyy long form), plus a few date+time
+    // Date formats (ISO with '-' or '/', US M/d/yyyy, and day-month-name forms), plus a few date+time
     // combinations so a string carrying a time still yields its date. Month names parse case-insensitively.
     private static readonly string[] DateFormats =
     [
@@ -23,6 +23,8 @@ internal static class DateTextParser
         "MM/dd/yyyy",
         "d-MMM-yyyy",
         "d-MMM-yy",
+        "d MMM yyyy",
+        "d MMMM yyyy",
         "MMM d, yyyy",
         "MMMM d, yyyy",
         "M/d/yyyy h:mm tt",
@@ -31,6 +33,7 @@ internal static class DateTextParser
         "yyyy-MM-dd h:mm tt",
         "d-MMM-yyyy h:mm tt",
         "d-MMM-yyyy H:mm",
+        "d MMM yyyy H:mm",
     ];
 
     // Time formats: 24-hour HH:mm(:ss) and 12-hour h:mm(:ss) AM/PM, standalone or preceded by a date (whose
