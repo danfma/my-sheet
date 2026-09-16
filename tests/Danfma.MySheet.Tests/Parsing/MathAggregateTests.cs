@@ -115,6 +115,28 @@ public class MathAggregateTests
         await Assert.That(Calc("=SUMPRODUCT(A1:A2,B1:B3)", cells)).IsEqualTo(ErrorValue.NotValue);
     }
 
+    [Test]
+    [Arguments("=SUMPRODUCT(INDIRECT(\"zz\"),A1:A3)", "#REF!")]
+    [Arguments("=SUMPRODUCT(A1:A3,#REF!)", "#REF!")]
+    [Arguments("=SUMPRODUCT(A1:A3,1/0)", "#DIV/0!")]
+    [Arguments("=SUMPRODUCT(A1:A3,NoSuch)", "#NAME?")]
+    public async Task SumProduct_ArgumentOwnErrorPrecedesShapeValidation(
+        string formula,
+        string expected
+    )
+    {
+        // Aspose.Cells 26.7.0 PLAIN/CSE propagates the argument error; each was #VALUE! before this fix.
+        var actual = Calc(formula, ("A1", 1), ("A2", 2), ("A3", 3));
+        var display = actual is ErrorValue error ? error.ErrorCode : actual?.ToString();
+        await Assert.That(display).IsEqualTo(expected);
+    }
+
+    [Test]
+    public async Task SumProduct_ShapeMismatchWithoutArgumentErrorStaysValueError() =>
+        await Assert
+            .That(Calc("=SUMPRODUCT(A1:A3,A1:A2)", ("A1", 1), ("A2", 2), ("A3", 3)))
+            .IsEqualTo(ErrorValue.NotValue);
+
     // --- SUMPRODUCT sobre um array COMPUTADO — mesma página golden (16753e75). As duas regras
     // documentadas em jogo: "SUMPRODUCT treats non-numeric array entries as if they were zeros" e
     // "The array arguments must have the same dimensions. If they do not, SUMPRODUCT returns the

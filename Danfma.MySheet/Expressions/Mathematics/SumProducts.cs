@@ -27,6 +27,10 @@ public sealed partial record SumProduct(Expression[] Arguments) : Function
         // collapsed scalar. The *IFS family keeps plain Open, where Excel requires real ranges.
         var ranges = new PositionalRange[Arguments.Length];
         ranges[0] = PositionalRange.OpenArrayOrRange(Arguments[0], context);
+        if (ranges[0].SlotError is { } firstError)
+        {
+            return ComputedValue.Error(firstError);
+        }
         var length = ranges[0].Count;
 
         // Every argument's cell count AND shape is known up front, so validate all dimensions before scanning
@@ -40,6 +44,11 @@ public sealed partial record SumProduct(Expression[] Arguments) : Function
         for (var a = 1; a < ranges.Length; a++)
         {
             ranges[a] = PositionalRange.OpenArrayOrRange(Arguments[a], context);
+
+            if (ranges[a].SlotError is { } argumentError)
+            {
+                return ComputedValue.Error(argumentError);
+            }
 
             if (ranges[a].Count != length || !SameShape(knownRows, knownColumns, ranges[a]))
             {
