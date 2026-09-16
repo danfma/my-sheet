@@ -347,7 +347,7 @@ frequency ∉ {1,2,4}, basis ∉ 0..4, etc.).
 | `DOLLARFR` | `DOLLARFR(decimal_dollar, fraction)` | Preço decimal → notação fracionária. |
 | `XNPV` | `XNPV(rate, values, dates)` | Valor presente líquido de fluxos de caixa datados (real/365). |
 | `XIRR` | `XIRR(values, dates, [guess])` | Taxa interna de retorno de fluxos de caixa datados. |
-| `ACCRINT` | `ACCRINT(issue, first_interest, settlement, rate, par, frequency, [basis], [calc_method])` | Juros acumulados de um título com juros periódicos. O parâmetro booleano aceita texto `"TRUE"`/`"FALSE"` sem diferenciar maiúsculas de minúsculas e sem remover espaços; outros textos dão `#VALUE!`. A base 0 de títulos não normaliza um início no fim de fevereiro: de 28 de fevereiro a 31 de março conta 33/360. |
+| `ACCRINT` | `ACCRINT(issue, first_interest, settlement, rate, par, frequency, [basis], [calc_method])` | Juros acumulados de um título com juros periódicos. O parâmetro booleano aceita texto `"TRUE"`/`"FALSE"` sem diferenciar maiúsculas de minúsculas e sem remover espaços; outros textos dão `#VALUE!`. A base 0 de títulos mantém literais os fins de fevereiro: de 28 de fevereiro a 31 de março conta 33/360. |
 | `ACCRINTM` | `ACCRINTM(issue, settlement, rate, par, [basis])` | Juros acumulados de um título que paga no vencimento. |
 | `DISC` | `DISC(settlement, maturity, pr, redemption, [basis])` | Taxa de desconto de um título. |
 | `INTRATE` | `INTRATE(settlement, maturity, investment, redemption, [basis])` | Taxa de juros de um título totalmente investido. |
@@ -431,7 +431,7 @@ ficou para trás e nada disso se aplica.
 | `WORKDAY` | `WORKDAY(start, days, [holidays])` | Data `days` dias úteis a partir de `start` (start excluído); negativo anda para trás. |
 | `WORKDAY.INTL` | `WORKDAY.INTL(start, days, [weekend], [holidays])` | `WORKDAY` com um fim de semana personalizável. Um número fora de 1–7/11–17 ou uma máscara malformada/com comprimento errado → `#NUM!`; uma máscara de **fim de semana total** `"1111111"` → `#VALUE!`; e `days` = 0 devolve `start` antes de validar o fim de semana (`WORKDAY.INTL(45366,0,"00X0011")` = 45366). |
 | `YEAR` | `YEAR(serial)` | Ano civil (1900–9999). |
-| `YEARFRAC` | `YEARFRAC(start, end, [basis])` | Fração do ano na base 0 (US 30/360), 1 (real/real), 2 (real/360), 3 (real/365), 4 (europeu 30/360). Na base 1, um aniversário exato vale 1; um intervalo menor que cruza o ano usa 366 somente quando contém 29 de fevereiro, enquanto intervalos acima de um ano usam a média dos anos tocados. A base 0 **não tem regra de fim de fevereiro** e discorda deliberadamente do `DAYS360` em alguns pares. |
+| `YEARFRAC` | `YEARFRAC(start, end, [basis])` | Fração do ano na base 0 (US 30/360), 1 (real/real), 2 (real/360), 3 (real/365), 4 (europeu 30/360). Na base 1, um intervalo de no máximo um ano que cruza o ano usa 366 somente quando contém 29 de fevereiro, enquanto intervalos maiores usam a média dos anos tocados; essa própria regra produz 1 nos aniversários de 29 de fevereiro a 28 de fevereiro. A base 0 **não tem regra de fim de fevereiro** e discorda deliberadamente do `DAYS360` em alguns pares. |
 
 **O `TEXT` é o único lugar em que um 1900-02-29 é impresso** (`TEXT(60,"yyyy-mm-dd")` = `1900-02-29`) **e o
 único em que um dia zero aparece** (`TEXT(0,"yyyy-mm-dd")` = `1900-01-00`). A única exceção dentro de um

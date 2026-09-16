@@ -365,6 +365,33 @@ public class DateEpochTests
             .Within(RatioTolerance);
     }
 
+    [Test]
+    [Arguments("2024,2,29", "2025,1,15", 321d / 365d)]
+    [Arguments("2024,2,29", "2025,2,28", 1d)]
+    [Arguments("2024,2,29", "2025,3,1", 366d / 365.5d)]
+    [Arguments("2024,2,28", "2025,2,27", 365d / 366d)]
+    [Arguments("2023,3,1", "2024,2,29", 365d / 366d)]
+    [Arguments("2024,1,1", "2024,12,31", 365d / 366d)]
+    [Arguments("2024,3,1", "2025,2,28", 364d / 365d)]
+    [Arguments("2020,2,29", "2021,2,28", 1d)]
+    public async Task YearFrac_Basis1FebruaryWindowMatchesOracle(
+        string first,
+        string second,
+        double expected
+    )
+    {
+        // Aspose.Cells 26.7.0 PLAIN/CSE gives the same value in both argument orders. These rows prove
+        // the leap-day window and show that exact-anniversary handling does not require a separate branch.
+        await Assert
+            .That(Num($"=YEARFRAC(DATE({first}),DATE({second}),1)"))
+            .IsEqualTo(expected)
+            .Within(RatioTolerance);
+        await Assert
+            .That(Num($"=YEARFRAC(DATE({second}),DATE({first}),1)"))
+            .IsEqualTo(expected)
+            .Within(RatioTolerance);
+    }
+
     // --- NETWORKDAYS / WORKDAY: the working-day family walks the REAL calendar on serials. ---
     //
     // The walk runs on SERIALS and reads each weekday off the serial through the central map, so Excel's

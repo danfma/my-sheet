@@ -37,14 +37,13 @@ internal static class BondMath
 
     private static bool LastFeb(DateTime d) => d.Month == 2 && IsLastDayOfMonth(d);
 
-    /// <summary>US (NASD) 30/360 count with Excel's start/both-date month-end rules.</summary>
+    /// <summary>
+    /// Bond basis-0 count measured on Aspose.Cells 26.7.0. Day 31 becomes 30 at the start, and at the end
+    /// when the original start is day 30/31 or the caller requests both dates. February ends are literal.
+    /// Thus Feb 28 -> Mar 31 is 33, Feb 28 -> Feb 29 next year is 361, and identical endpoints are zero.
+    /// </summary>
     internal static int Diff360Us(DateTime s, DateTime e, Method360 method)
     {
-        if (s == e)
-        {
-            return 0;
-        }
-
         int sd = s.Day,
             sm = s.Month,
             sy = s.Year,
@@ -52,11 +51,6 @@ internal static class BondMath
             em = e.Month,
             ey = e.Year;
         var both = method == Method360.ModifyBothDates;
-
-        if (LastFeb(e) && (LastFeb(s) || both))
-        {
-            ed = 30;
-        }
 
         if (ed == 31 && (sd >= 30 || both))
         {
@@ -455,10 +449,7 @@ internal static class BondMath
         var numMonthsNeg = -numMonths;
         var endMonthBond = IsLastDayOfMonth(firstInterest);
 
-        var pcd =
-            settl > firstInterest && calcMethod == 1
-                ? FindPcdNcd(firstInterest, settl, numMonths, endMonthBond).pcd
-                : ChangeMonth(firstInterest, numMonthsNeg, endMonthBond);
+        var pcd = ChangeMonth(firstInterest, numMonthsNeg, endMonthBond);
 
         var firstDate = issue > pcd ? issue : pcd;
         var days = DaysBetween(basis, firstDate, settl, true);
@@ -505,9 +496,8 @@ internal static class BondMath
             Aggregate,
             days / coupDays0
         );
-        // Aspose excludes one day when basis 0 accrues across at least one complete coupon period. Its
-        // calc_method argument does not change that result (measured 182.88888888888889 for both TRUE/FALSE
-        // on issue 2008-01-01, first interest 2011-07-01, settlement 2010-04-15).
+        // Aspose excludes the issue day once accrual crosses a complete coupon boundary. The adjustment is
+        // one basis-0 day divided by the coupon denominator; calc_method does not alter the measured result.
         if (basis == 0 && issue < pcd)
         {
             a -= 1d / coupDays0;

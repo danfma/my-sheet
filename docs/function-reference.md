@@ -339,7 +339,7 @@ the whole family are cross-checked against the `ExcelFinancialFunctions` oracle.
 | `DOLLARFR` | `DOLLARFR(decimal_dollar, fraction)` | Decimal price → fractional notation. |
 | `XNPV` | `XNPV(rate, values, dates)` | Net present value of dated cash flows (actual/365). |
 | `XIRR` | `XIRR(values, dates, [guess])` | Internal rate of return of dated cash flows. |
-| `ACCRINT` | `ACCRINT(issue, first_interest, settlement, rate, par, frequency, [basis], [calc_method])` | Accrued interest for a periodic-interest security. The boolean flag accepts text `"TRUE"`/`"FALSE"` case-insensitively without trimming; other text is `#VALUE!`. Bond basis 0 does not normalize a February-end start: Feb 28 to Mar 31 counts 33/360. |
+| `ACCRINT` | `ACCRINT(issue, first_interest, settlement, rate, par, frequency, [basis], [calc_method])` | Accrued interest for a periodic-interest security. The boolean flag accepts text `"TRUE"`/`"FALSE"` case-insensitively without trimming; other text is `#VALUE!`. Bond basis 0 leaves February ends literal: Feb 28 to Mar 31 counts 33/360. |
 | `ACCRINTM` | `ACCRINTM(issue, settlement, rate, par, [basis])` | Accrued interest for a maturity-paying security. |
 | `DISC` | `DISC(settlement, maturity, pr, redemption, [basis])` | Discount rate of a security. |
 | `INTRATE` | `INTRATE(settlement, maturity, investment, redemption, [basis])` | Interest rate of a fully-invested security. |
@@ -423,7 +423,7 @@ behind you and none of this applies.
 | `WORKDAY` | `WORKDAY(start, days, [holidays])` | Date `days` working days from `start` (start excluded); negative walks backward. |
 | `WORKDAY.INTL` | `WORKDAY.INTL(start, days, [weekend], [holidays])` | `WORKDAY` with a custom weekend. A weekend number outside 1–7/11–17 or a malformed/wrong-length mask → `#NUM!`; an **all-weekend** `"1111111"` mask → `#VALUE!`; and `days` = 0 returns `start` before weekend validation (`WORKDAY.INTL(45366,0,"00X0011")` = 45366). |
 | `YEAR` | `YEAR(serial)` | Calendar year (1900–9999). |
-| `YEARFRAC` | `YEARFRAC(start, end, [basis])` | Year fraction on basis 0 (US 30/360), 1 (actual/actual), 2 (actual/360), 3 (actual/365), 4 (European 30/360). For basis 1, an exact anniversary is 1; a shorter crossing-year span uses 366 only when it contains February 29, while spans over one year use the average length of every touched year. Basis 0 has **no end-of-February rule** and deliberately differs from `DAYS360` on some February-end pairs. |
+| `YEARFRAC` | `YEARFRAC(start, end, [basis])` | Year fraction on basis 0 (US 30/360), 1 (actual/actual), 2 (actual/360), 3 (actual/365), 4 (European 30/360). For basis 1, a crossing-year span of at most one year uses 366 only when it contains February 29, while longer spans use the average length of every touched year; this rule itself yields 1 for Feb-29-to-Feb-28 anniversaries. Basis 0 has **no end-of-February rule** and deliberately differs from `DAYS360` on some February-end pairs. |
 
 **`TEXT` is the only place a 1900-02-29 is printed** (`TEXT(60,"yyyy-mm-dd")` = `1900-02-29`) **and the only
 place a day zero is** (`TEXT(0,"yyyy-mm-dd")` = `1900-01-00`). The one exception inside a format is

@@ -345,6 +345,40 @@ public class BondFunctionTests
     }
 
     [Test]
+    public async Task BondBasis0_HasNoFebruaryEndAdjustment()
+    {
+        // Aspose.Cells 26.7.0 PLAIN/CSE uses the literal February day in bond basis 0. MySheet's former
+        // end-of-February adjustment produced 80.44444444444444, 80.22222222222223, and 30.
+        await Assert
+            .That(Num(Calc("=ACCRINTM(DATE(2023,2,28),DATE(2024,2,29),0.08,1000,0)")))
+            .IsEqualTo(80.22222222222223)
+            .Within(Tolerance);
+        await Assert
+            .That(Num(Calc("=ACCRINTM(DATE(2024,2,29),DATE(2025,2,28),0.08,1000,0)")))
+            .IsEqualTo(79.77777777777777)
+            .Within(Tolerance);
+        await Assert
+            .That(Num(Calc("=COUPDAYSNC(DATE(2024,1,31),DATE(2024,2,29),2,0)")))
+            .IsEqualTo(29d);
+    }
+
+    [Test]
+    public async Task BondBasis0_IdenticalCouponBoundaryCountsZero()
+    {
+        // With the measured literal-February rule, identical Feb-end/day-31 coupon boundaries are zero
+        // without a dedicated equality exception.
+        await Assert
+            .That(Num(Calc("=COUPDAYBS(DATE(2023,2,28),DATE(2025,2,28),2,0)")))
+            .IsEqualTo(0d);
+        await Assert
+            .That(Num(Calc("=COUPDAYBS(DATE(2024,2,29),DATE(2028,2,29),2,0)")))
+            .IsEqualTo(0d);
+        await Assert
+            .That(Num(Calc("=COUPDAYBS(DATE(2023,1,31),DATE(2025,1,31),2,0)")))
+            .IsEqualTo(0d);
+    }
+
+    [Test]
     public async Task AccrInt_CalcMethodAcceptsTextWords()
     {
         const string arguments = "DATE(2008,1,1),DATE(2011,7,1),DATE(2010,4,15),0.08,1000,2,0";

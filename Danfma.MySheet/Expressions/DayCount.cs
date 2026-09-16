@@ -133,8 +133,9 @@ internal static class DayCount
     private static int YearOf(double serial) => DateSerial.ToDateTimeUnchecked(serial).Year;
 
     /// <summary>
-    /// Basis-1 rule measured on Aspose.Cells 26.7.0. Within one calendar year, use that year's length. An
-    /// exact anniversary is 1. For a shorter crossing-year span, use 366 only when February 29 is in the
+    /// Basis-1 rule measured on Aspose.Cells 26.7.0. Within one calendar year, use that year's length. For
+    /// an exact serial-year anniversary, return 1. For other crossing-year spans of at most one year, use
+    /// 366 only when February 29 is in the
     /// half-open interval (start, end]; otherwise use 365. Longer spans use the average length of every
     /// touched year. Examples: 2024-01-01..2025-01-01 = 1; 2023-03-01..2024-02-28 = 364/365;
     /// 2023-03-01..2024-02-29 = 365/366; 2023-01-01..2025-01-01 uses (365+366+365)/3.
@@ -145,7 +146,9 @@ internal static class DayCount
         var start = DateSerial.ToDateTimeUnchecked(startSerial);
         var end = DateSerial.ToDateTimeUnchecked(endSerial);
 
-        if (start.AddYears(1) == end)
+        // This is deliberately based on serial distance: serial 0 maps to 1899-12-31 but its Excel
+        // anniversary is serial 366 because the 1900 calendar includes the phantom leap day.
+        if (days is 365d or 366d && start.Month == end.Month && start.Day == end.Day)
         {
             return 1d;
         }
