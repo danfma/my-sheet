@@ -177,7 +177,8 @@ public sealed partial record HLookup(Expression[] Arguments) : Function
 
         if (
             Arguments.Length == 4
-            && Arguments[3].Evaluate(context).CoerceToBool(out approximate) is { } modeError
+            && Arguments[3].Evaluate(context).CoerceToBoolAllowingTextWords(out approximate)
+                is { } modeError
         )
         {
             return ComputedValue.Error(modeError);
@@ -818,7 +819,7 @@ public sealed partial record Address(Expression[] Arguments) : Function
         if (
             Arguments.Length >= 4
             && Arguments[3] is not BlankValue
-            && Arguments[3].Evaluate(context).CoerceToBool(out a1) is { } a1Error
+            && Arguments[3].Evaluate(context).CoerceToBoolAllowingTextWords(out a1) is { } a1Error
         )
         {
             return ComputedValue.Error(a1Error);

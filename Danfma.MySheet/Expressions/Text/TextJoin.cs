@@ -19,7 +19,10 @@ public sealed partial record TextJoin(Expression[] Arguments) : Function
             return ComputedValue.Error(delimiterError);
         }
 
-        if (Arguments[1].Evaluate(context).CoerceToBool(out var ignoreEmpty) is { } ignoreError)
+        if (
+            Arguments[1].Evaluate(context).CoerceToBoolAllowingTextWords(out var ignoreEmpty) is
+            { } ignoreError
+        )
         {
             return ComputedValue.Error(ignoreError);
         }

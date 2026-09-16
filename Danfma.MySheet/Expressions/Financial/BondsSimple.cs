@@ -49,7 +49,8 @@ public sealed partial record AccrInt(Expression[] Arguments) : Function
         var calcMethod = true;
         if (
             Arguments.Length > 7
-            && Arguments[7].Evaluate(context).CoerceToBool(out calcMethod) is { } e7
+            && Arguments[7].Evaluate(context).CoerceToBoolAllowingTextWords(out calcMethod)
+                is { } e7
         )
         {
             return ComputedValue.Error(e7);

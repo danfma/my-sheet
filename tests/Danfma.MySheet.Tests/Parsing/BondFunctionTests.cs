@@ -305,6 +305,19 @@ public class BondFunctionTests
     }
 
     [Test]
+    public async Task AccrInt_CalcMethodAcceptsTextWords()
+    {
+        const string arguments = "DATE(2008,1,1),DATE(2011,7,1),DATE(2010,4,15),0.08,1000,2,0";
+        // Aspose.Cells 26.7.0 PLAIN/CSE accepts TRUE/FALSE text; both were #VALUE! in MySheet.
+        await Assert
+            .That(Calc($"=ACCRINT({arguments},\"TRUE\")"))
+            .IsEqualTo(Calc($"=ACCRINT({arguments},TRUE)"));
+        await Assert
+            .That(Calc($"=ACCRINT({arguments},\"FALSE\")"))
+            .IsEqualTo(Calc($"=ACCRINT({arguments},FALSE)"));
+    }
+
+    [Test]
     public async Task AccrInt_MultiPeriodAllBases_MatchExcel()
     {
         // Issue well before settlement (accrual spans several coupon periods); first_interest >= settlement.

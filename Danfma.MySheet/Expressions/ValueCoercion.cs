@@ -93,11 +93,9 @@ internal static class ValueCoercion
     /// (<c>BooleanTextCoercionTests</c>, <c>FilterTests</c>).
     /// <para>
     /// This is a deliberate OPT-IN rather than a widening of <see cref="CoerceToBool"/>, and it is called from
-    /// exactly these sites: <c>If</c>'s condition, <c>IfOperand</c>'s per-element condition (IF's array path),
-    /// <c>Not</c>'s argument and <c>Ifs</c>' tests (Phase 11b), plus <c>FILTER</c>'s include slot and the
-    /// <c>by_col</c> and <c>exactly_once</c> flags of <c>SORT</c> and <c>UNIQUE</c> (Phase 7). The two phases
-    /// added this method independently, body for body, and merged onto this one definition. Every OTHER caller
-    /// of <see cref="CoerceToBool"/> must keep its current behaviour — above all <c>LogicalReduction</c>,
+    /// condition slots and boolean option slots, including lookup modes, ADDRESS, TEXTJOIN, FIXED, DAYS360,
+    /// VDB and ACCRINT. <c>FILTER</c>, <c>SORT</c> and <c>UNIQUE</c> use it for their boolean options too. The
+    /// reducing logical functions are intentionally excluded: above all <c>LogicalReduction</c>,
     /// because <c>AND</c>, <c>OR</c> and <c>XOR</c> <b>IGNORE</b> a text operand rather than coercing it
     /// (measured: <c>=AND("FALSE",TRUE)</c> is TRUE, where coercion would give FALSE, and the three fold on
     /// different counts so each flips under a coercing fix).

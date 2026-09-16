@@ -85,7 +85,8 @@ internal static class LookupTable
         var approximate = true;
         if (
             arguments.Length == 4
-            && arguments[3].Evaluate(context).CoerceToBool(out approximate) is { } modeError
+            && arguments[3].Evaluate(context).CoerceToBoolAllowingTextWords(out approximate)
+                is { } modeError
         )
         {
             return ComputedValue.Error(modeError);
@@ -104,7 +105,8 @@ internal static class LookupTable
         var approximate = true;
         if (
             arguments.Length == 4
-            && arguments[3].Evaluate(context).CoerceToBool(out approximate) is { } modeError
+            && arguments[3].Evaluate(context).CoerceToBoolAllowingTextWords(out approximate)
+                is { } modeError
         )
         {
             return ComputedValue.Error(modeError);

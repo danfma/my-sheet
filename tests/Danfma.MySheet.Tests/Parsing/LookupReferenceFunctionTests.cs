@@ -34,6 +34,28 @@ public class LookupReferenceFunctionTests
         }
     }
 
+    [Test]
+    [Arguments("VLOOKUP(5,A1:A3,1,\"TRUE\")", 5.0)]
+    [Arguments("VLOOKUP(5,A1:A3,1,\"FALSE\")", 5.0)]
+    [Arguments("HLOOKUP(5,A1:C1,1,\"TRUE\")", 5.0)]
+    [Arguments("ADDRESS(1,1,1,\"TRUE\")", "$A$1")]
+    [Arguments("ADDRESS(1,1,1,\"FALSE\")", "R1C1")]
+    public async Task BooleanFlagSlots_AcceptTextWords(string formula, object expected)
+    {
+        // Aspose.Cells 26.7.0 PLAIN/CSE accepts these exact, case-insensitive words; each was #VALUE!.
+        var actual = Calc($"={formula}", ("A1", 1), ("A2", 5), ("A3", 9), ("B1", 5), ("C1", 9));
+        await Assert.That(actual).IsEqualTo(expected);
+    }
+
+    [Test]
+    [Arguments("VLOOKUP(5,A1:A3,1,\" TRUE\")")]
+    [Arguments("HLOOKUP(5,A1:C1,1,\"yes\")")]
+    [Arguments("ADDRESS(1,1,1,\"1\")")]
+    public async Task BooleanFlagSlots_RejectOtherText(string formula) =>
+        await Assert
+            .That(Calc($"={formula}", ("A1", 1), ("A2", 5), ("A3", 9)))
+            .IsEqualTo(ErrorValue.NotValue);
+
     // O mesmo fixture de Calc, lido pela BORDA da célula (a interseção implícita que o Excel aplica).
     private static object? Cell(string formula, string at, params (string Id, object Value)[] cells)
     {

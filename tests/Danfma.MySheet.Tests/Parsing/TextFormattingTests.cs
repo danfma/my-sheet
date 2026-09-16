@@ -36,6 +36,15 @@ public class TextFormattingTests
     }
 
     [Test]
+    public async Task Fixed_BooleanFlagAcceptsTextWords()
+    {
+        // Aspose.Cells 26.7.0 PLAIN/CSE; these exact words were #VALUE! before the shared coercion fix.
+        await Assert.That(Calc("=FIXED(1234.567,1,\"TRUE\")") as string).IsEqualTo("1234.6");
+        await Assert.That(Calc("=FIXED(1234.567,1,\"FALSE\")") as string).IsEqualTo("1,234.6");
+        await Assert.That(Calc("=FIXED(1234.567,1,\"yes\")")).IsEqualTo(ErrorValue.NotValue);
+    }
+
+    [Test]
     public async Task Fixed_IsTextNotANumber()
     {
         await Assert.That(Calc("=ISTEXT(FIXED(1))") as bool?).IsTrue();

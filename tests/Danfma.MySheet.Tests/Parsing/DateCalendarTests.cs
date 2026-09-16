@@ -54,6 +54,21 @@ public class DateCalendarTests
             .IsEqualTo(359d);
     }
 
+    [Test]
+    public async Task Days360_BooleanFlagAcceptsTextWords()
+    {
+        // Aspose.Cells 26.7.0 PLAIN/CSE: both words produce 60 here; each was #VALUE! in MySheet.
+        await Assert
+            .That(Num(Calc("=DAYS360(DATE(2023,1,1),DATE(2023,3,1),\"TRUE\")")))
+            .IsEqualTo(60d);
+        await Assert
+            .That(Num(Calc("=DAYS360(DATE(2023,1,1),DATE(2023,3,1),\"FALSE\")")))
+            .IsEqualTo(60d);
+        await Assert
+            .That(Calc("=DAYS360(DATE(2023,1,1),DATE(2023,3,1),\"yes\")"))
+            .IsEqualTo(ErrorValue.NotValue);
+    }
+
     // --- EDATE / EOMONTH. ---
 
     [Test]

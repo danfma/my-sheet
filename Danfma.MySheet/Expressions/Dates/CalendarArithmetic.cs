@@ -60,7 +60,8 @@ public sealed partial record Days360(Expression[] Arguments) : Function
 
         if (
             Arguments.Length == 3
-            && Arguments[2].Evaluate(context).CoerceToBool(out european) is { } methodError
+            && Arguments[2].Evaluate(context).CoerceToBoolAllowingTextWords(out european)
+                is { } methodError
         )
         {
             return ComputedValue.Error(methodError);

@@ -208,7 +208,7 @@ public sealed partial record Vdb(Expression[] Arguments) : Function
         var noSwitch = false;
         if (
             Arguments.Length > 6
-            && Arguments[6].Evaluate(context).CoerceToBool(out noSwitch) is { } e6
+            && Arguments[6].Evaluate(context).CoerceToBoolAllowingTextWords(out noSwitch) is { } e6
         )
         {
             return ComputedValue.Error(e6);

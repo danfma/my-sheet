@@ -72,6 +72,21 @@ public class TextFunctionTests
     }
 
     [Test]
+    public async Task TextJoin_BooleanFlagAcceptsTextWords()
+    {
+        // Aspose.Cells 26.7.0 PLAIN/CSE: "TRUE" -> "a-b" and "FALSE" -> "a--b"; both were #VALUE!.
+        await Assert
+            .That(Calc("=TEXTJOIN(\"-\",\"TRUE\",\"a\",\"\",\"b\")") as string)
+            .IsEqualTo("a-b");
+        await Assert
+            .That(Calc("=TEXTJOIN(\"-\",\"FALSE\",\"a\",\"\",\"b\")") as string)
+            .IsEqualTo("a--b");
+        await Assert
+            .That(Calc("=TEXTJOIN(\"-\",\"yes\",\"a\",\"b\")"))
+            .IsEqualTo(ErrorValue.NotValue);
+    }
+
+    [Test]
     public async Task TextFunctions_PropagateErrors()
     {
         await Assert.That(Calc("=UPPER(1/0)")).IsEqualTo(ErrorValue.DivByZero);

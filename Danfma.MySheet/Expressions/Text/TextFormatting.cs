@@ -34,7 +34,8 @@ public sealed partial record Fixed(Expression[] Arguments) : Function
 
         if (
             Arguments.Length >= 3
-            && Arguments[2].Evaluate(context).CoerceToBool(out noCommas) is { } commasError
+            && Arguments[2].Evaluate(context).CoerceToBoolAllowingTextWords(out noCommas)
+                is { } commasError
         )
         {
             return ComputedValue.Error(commasError);

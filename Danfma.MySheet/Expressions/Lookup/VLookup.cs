@@ -53,7 +53,8 @@ public sealed partial record VLookup(Expression[] Arguments) : Function
 
         if (
             Arguments.Length == 4
-            && Arguments[3].Evaluate(context).CoerceToBool(out approximate) is { } modeError
+            && Arguments[3].Evaluate(context).CoerceToBoolAllowingTextWords(out approximate)
+                is { } modeError
         )
         {
             return ComputedValue.Error(modeError);

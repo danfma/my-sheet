@@ -106,6 +106,18 @@ public class DepreciationFunctionTests
     }
 
     [Test]
+    public async Task Vdb_NoSwitchAcceptsTextWords()
+    {
+        // Aspose.Cells 26.7.0 PLAIN/CSE accepts TRUE/FALSE text; both were #VALUE! in MySheet.
+        await Assert
+            .That(Calc("=VDB(2400,300,10,6,10,2,\"TRUE\")"))
+            .IsEqualTo(Calc("=VDB(2400,300,10,6,10,2,TRUE)"));
+        await Assert
+            .That(Calc("=VDB(2400,300,10,6,10,2,\"FALSE\")"))
+            .IsEqualTo(Calc("=VDB(2400,300,10,6,10,2,FALSE)"));
+    }
+
+    [Test]
     public async Task AmorLinc_MatchesExcel()
     {
         // basis 1 (actual/actual): AMORLINC(2400, 2008-08-19, 2008-12-31, 300, 1, 0.15, 1).
