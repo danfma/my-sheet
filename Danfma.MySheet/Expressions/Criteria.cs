@@ -131,30 +131,28 @@ internal sealed class Criteria
         }
         if (_numeric)
         {
-            double cell;
-            if (
-                !cellValue.TryGetNumber(out cell)
-                && (
-                    !cellValue.TryGetText(out var cellText)
-                    || cellText!.IndexOfAny('$', '€') < 0
-                    || !ExcelNumberText.TryParse(cellText, out cell)
-                )
-            )
+            if (cellValue.TryGetNumber(out var cell))
             {
-                // A non-numeric cell only satisfies a numeric criterion under "<>".
-                return _op == Op.NotEqual;
+                return _op switch
+                {
+                    Op.Equal => cell == _number,
+                    Op.NotEqual => cell != _number,
+                    Op.Greater => cell > _number,
+                    Op.Less => cell < _number,
+                    Op.GreaterOrEqual => cell >= _number,
+                    Op.LessOrEqual => cell <= _number,
+                    _ => false,
+                };
             }
 
-            return _op switch
-            {
-                Op.Equal => cell == _number,
-                Op.NotEqual => cell != _number,
-                Op.Greater => cell > _number,
-                Op.Less => cell < _number,
-                Op.GreaterOrEqual => cell >= _number,
-                Op.LessOrEqual => cell <= _number,
-                _ => false,
-            };
+            // Excel's numeric criteria are intentionally not complementary for text cells: equality
+            // converts number text, inequality always includes text, and ordered comparisons exclude it.
+            if (_op == Op.NotEqual)
+                return true;
+            return _op == Op.Equal
+                && cellValue.TryGetText(out var cellText)
+                && ExcelNumberText.TryParse(cellText!, out cell)
+                && cell == _number;
         }
 
         if (_boolean is { } criterionBoolean)

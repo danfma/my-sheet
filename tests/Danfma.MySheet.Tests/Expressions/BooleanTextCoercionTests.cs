@@ -208,10 +208,12 @@ public class BooleanTextCoercionTests
     }
 
     [Test]
-    public async Task CriteriaFamily_TextNumberAndNumberRemainDistinct()
+    public async Task CriteriaFamily_NumericEqualityConvertsNumberText()
     {
-        await Assert.That(OnGrid("=COUNTIF(A6,1)") as double?).IsEqualTo(0.0);
-        await Assert.That(OnGrid("=COUNTIF(A6,\"1\")") as double?).IsEqualTo(0.0);
+        // Aspose.Cells 26.7.0 changed the earlier 0/0 pins to 1/1: numeric equality converts
+        // number-text cells. Boolean criteria remain type-strict in the matrix above.
+        await Assert.That(OnGrid("=COUNTIF(A6,1)") as double?).IsEqualTo(1.0);
+        await Assert.That(OnGrid("=COUNTIF(A6,\"1\")") as double?).IsEqualTo(1.0);
         await Assert.That(OnGrid("=COUNTIF(B1,\"=10\")") as double?).IsEqualTo(1.0);
     }
 

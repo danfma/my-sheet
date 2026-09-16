@@ -90,4 +90,173 @@ public class ExcelNumberTextTests
         var result = Calc($"=COUNTIF(A1:A3,\"{criterion}\")", ("A1", 5), ("A2", "$5"), ("A3", 6));
         await Assert.That(result).IsEqualTo(expected);
     }
+
+    [Test]
+    [Arguments("1e308", null)]
+    [Arguments("1.8e308", null)]
+    [Arguments("1e309", null)]
+    [Arguments("1e-307", 1e-307)]
+    [Arguments("1e-308", 0.0)]
+    [Arguments("2.3e-308", 2.3e-308)]
+    [Arguments("1e-320", null)]
+    [Arguments("0e999", null)]
+    [Arguments("0e-999", null)]
+    [Arguments("0.000e-999", null)]
+    public async Task ArithmeticTextCoercion_RejectsOutOfRangeExponentText(
+        string text,
+        double? expected
+    )
+    {
+        // Before: overflow produced Infinity, 1e-320 stayed subnormal, zero with an out-of-range
+        // exponent was accepted, and 1e-308 stayed subnormal instead of Excel's flushed zero.
+        var result = Calc($"=\"{text}\"*1");
+        await Assert.That(result).IsEqualTo(expected is { } number ? number : ErrorValue.NotValue);
+    }
+
+    [Test]
+    public async Task ArithmeticTextCoercion_EnforcesFiniteIntegerBoundary()
+    {
+        // Aspose 26.7.0: 309 digits is #NUM! (represented as #VALUE! by the Boolean parser API),
+        // while 308 digits is 9.99999999999999E+307. Before: 309 digits produced Infinity.
+        await Assert.That(Calc($"=\"{new string('9', 309)}\"*1")).IsEqualTo(ErrorValue.NotValue);
+        await Assert
+            .That((double)Calc($"=\"{new string('9', 308)}\"*1")!)
+            .IsEqualTo(9.99999999999999e307)
+            .Within(1e294);
+    }
+
+    [Test]
+    public async Task ArithmeticTextCoercion_LongInput_DoesNotOverflowStack()
+    {
+        await Assert
+            .That(Calc($"=\"{new string('9', 100_000)}\"*1"))
+            .IsEqualTo(ErrorValue.NotValue);
+    }
+
+    [Test]
+    [Arguments("1,22", 122.0)]
+    [Arguments("111111,22222", 11111122222.0)]
+    [Arguments("1,222.5", 1222.5)]
+    [Arguments("1,22.5", null)]
+    [Arguments("1,2222.5", null)]
+    [Arguments("1,222,333", 1222333.0)]
+    [Arguments("1,22,333", null)]
+    [Arguments("1,2222,333", null)]
+    [Arguments("0,000", null)]
+    [Arguments("00,000", null)]
+    [Arguments("01,000", 1000.0)]
+    public async Task ArithmeticTextCoercion_MatchesMeasuredGroupingBoundaries(
+        string text,
+        double? expected
+    )
+    {
+        // Before: one-comma first groups longer than four digits were rejected; the other boundaries
+        // pin the measured rule so loosening it cannot silently admit malformed grouping.
+        var result = Calc($"=\"{text}\"*1");
+        await Assert.That(result).IsEqualTo(expected is { } number ? number : ErrorValue.NotValue);
+    }
+
+    [Test]
+    [Arguments("$(5)", -5.0)]
+    [Arguments("$ (5)", -5.0)]
+    [Arguments("($5)", -5.0)]
+    [Arguments("(5)%", -0.05)]
+    [Arguments("(5%)", -0.05)]
+    [Arguments("€(5)", -5.0)]
+    [Arguments("(5)€", -5.0)]
+    [Arguments("(5€)", -5.0)]
+    [Arguments("($5)%", null)]
+    [Arguments("$(5)%", null)]
+    [Arguments("-(5)%", null)]
+    [Arguments("$((5))", null)]
+    [Arguments("-$(5)", null)]
+    [Arguments("$-(5)", null)]
+    [Arguments("(5)$", null)]
+    [Arguments("% (5)", null)]
+    public async Task ArithmeticTextCoercion_MatchesMeasuredAdornmentOrder(
+        string text,
+        double? expected
+    )
+    {
+        // Before: $(5), $ (5), (5)%, (5%), euro/parenthesis combinations were rejected.
+        var result = Calc($"=\"{text}\"*1");
+        await Assert.That(result).IsEqualTo(expected is { } number ? number : ErrorValue.NotValue);
+    }
+
+    [Test]
+    [Arguments("5%", 0.05)]
+    [Arguments("$5", 5.0)]
+    [Arguments("1,2,3", null)]
+    [Arguments("1e999", null)]
+    public async Task NpvDirectText_UsesSharedNumberTextGrammar(string text, double? expected)
+    {
+        // Before: percent/currency returned #VALUE!, malformed grouping returned 123, and overflow
+        // returned Infinity. Aspose 26.7.0 PLAIN/CSE agree on these expected values.
+        var result = Calc($"=NPV(0,\"{text}\")");
+        await Assert.That(result).IsEqualTo(expected is { } number ? number : ErrorValue.NotValue);
+    }
+
+    [Test]
+    [Arguments("5", 5.0, 143.0)]
+    [Arguments("\"5\"", 5.0, 143.0)]
+    [Arguments("\"=5\"", 5.0, 143.0)]
+    [Arguments("\"<>5\"", 7.0, 254.0)]
+    [Arguments("\">=5\"", 1.0, 1.0)]
+    [Arguments("\"<=5\"", 1.0, 1.0)]
+    [Arguments("\">4\"", 1.0, 1.0)]
+    [Arguments("\"<6\"", 1.0, 1.0)]
+    [Arguments("\"-5\"", 1.0, 32.0)]
+    [Arguments("\"=-5\"", 1.0, 32.0)]
+    [Arguments("\"1000\"", 1.0, 64.0)]
+    [Arguments("\"0.05\"", 1.0, 16.0)]
+    [Arguments("\"$5\"", 5.0, 143.0)]
+    public async Task CriteriaNumericOperators_MatchTextCellsPerOperator(
+        string criterion,
+        double count,
+        double sum
+    )
+    {
+        // Fixture A1:A8: number 5, then text 5, padded 5, $5, 5%, (5), 1,000, trailing-padded 5.
+        // Before: equality converted only currency-marked text; ordered operators converted it too.
+        var cells = CriteriaFixture();
+        await Assert.That(Calc($"=COUNTIF(A1:A8,{criterion})", cells)).IsEqualTo(count);
+        await Assert.That(Calc($"=SUMIF(A1:A8,{criterion},B1:B8)", cells)).IsEqualTo(sum);
+    }
+
+    [Test]
+    public async Task CriteriaNumericOperators_AgreeAcrossCriteriaFamilyAndReferences()
+    {
+        var cells = CriteriaFixture();
+        await Assert.That(Calc("=COUNTIFS(A1:A8,5)", cells)).IsEqualTo(5.0);
+        await Assert.That(Calc("=AVERAGEIF(A1:A8,5,B1:B8)", cells)).IsEqualTo(28.6);
+        await Assert.That(Calc("=SUMIFS(B1:B8,A1:A8,5)", cells)).IsEqualTo(143.0);
+        await Assert.That(Calc("=COUNTIFS(A1:A8,\"<>5\")", cells)).IsEqualTo(7.0);
+        await Assert.That(Calc("=AVERAGEIF(A1:A8,\"<>5\",B1:B8)", cells)).IsEqualTo(254.0 / 7.0);
+        await Assert.That(Calc("=SUMIFS(B1:B8,A1:A8,\"<>5\")", cells)).IsEqualTo(254.0);
+        await Assert.That(Calc("=COUNTIFS(A1:A8,\">=5\")", cells)).IsEqualTo(1.0);
+        await Assert.That(Calc("=AVERAGEIF(A1:A8,\">=5\",B1:B8)", cells)).IsEqualTo(1.0);
+        await Assert.That(Calc("=SUMIFS(B1:B8,A1:A8,\">=5\")", cells)).IsEqualTo(1.0);
+        await Assert.That(Calc("=COUNTIF(A1:A8,C1)", [.. cells, ("C1", "5")])).IsEqualTo(5.0);
+        await Assert.That(Calc("=COUNTIF(A1:A8,C1)", [.. cells, ("C1", 5)])).IsEqualTo(5.0);
+    }
+
+    private static (string Id, object Value)[] CriteriaFixture() =>
+        [
+            ("A1", 5),
+            ("A2", "5"),
+            ("A3", " 5"),
+            ("A4", "$5"),
+            ("A5", "5%"),
+            ("A6", "(5)"),
+            ("A7", "1,000"),
+            ("A8", "5 "),
+            ("B1", 1),
+            ("B2", 2),
+            ("B3", 4),
+            ("B4", 8),
+            ("B5", 16),
+            ("B6", 32),
+            ("B7", 64),
+            ("B8", 128),
+        ];
 }

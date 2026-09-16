@@ -1,4 +1,3 @@
-using System.Globalization;
 using MemoryPack;
 
 namespace Danfma.MySheet.Expressions.Financial;
@@ -176,14 +175,7 @@ public sealed partial record Npv(Expression[] Arguments) : Function
 
             case ComputedValueKind.Text:
                 value.TryGetText(out var text);
-                if (
-                    double.TryParse(
-                        text,
-                        NumberStyles.Any,
-                        CultureInfo.InvariantCulture,
-                        out var parsed
-                    )
-                )
+                if (ExcelNumberText.TryParse(text!, out var parsed))
                 {
                     discount *= denominator;
                     sum += parsed / discount;
