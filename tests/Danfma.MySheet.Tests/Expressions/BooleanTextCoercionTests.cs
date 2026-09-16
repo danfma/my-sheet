@@ -119,6 +119,83 @@ public class BooleanTextCoercionTests
     }
 
     [Test]
+    [Arguments("COUNTIF", " TRUE", "boolean-true", 0)]
+    [Arguments("SUMIF", " TRUE", "boolean-true", 0)]
+    [Arguments("COUNTIFS", " TRUE", "boolean-true", 0)]
+    [Arguments("COUNTIF", " TRUE", "text-leading", 1)]
+    [Arguments("SUMIF", " TRUE", "text-leading", 2)]
+    [Arguments("COUNTIFS", " TRUE", "text-leading", 1)]
+    [Arguments("COUNTIF", "TRUE ", "boolean-true", 0)]
+    [Arguments("SUMIF", "TRUE ", "boolean-true", 0)]
+    [Arguments("COUNTIFS", "TRUE ", "boolean-true", 0)]
+    [Arguments("COUNTIF", "TRUE ", "text-trailing", 1)]
+    [Arguments("SUMIF", "TRUE ", "text-trailing", 2)]
+    [Arguments("COUNTIFS", "TRUE ", "text-trailing", 1)]
+    [Arguments("COUNTIF", "= TRUE", "boolean-true", 0)]
+    [Arguments("SUMIF", "= TRUE", "boolean-true", 0)]
+    [Arguments("COUNTIFS", "= TRUE", "boolean-true", 0)]
+    [Arguments("COUNTIF", "= TRUE", "text-leading", 1)]
+    [Arguments("SUMIF", "= TRUE", "text-leading", 2)]
+    [Arguments("COUNTIFS", "= TRUE", "text-leading", 1)]
+    [Arguments("COUNTIF", "=TRUE ", "boolean-true", 0)]
+    [Arguments("SUMIF", "=TRUE ", "boolean-true", 0)]
+    [Arguments("COUNTIFS", "=TRUE ", "boolean-true", 0)]
+    [Arguments("COUNTIF", "=TRUE ", "text-trailing", 1)]
+    [Arguments("SUMIF", "=TRUE ", "text-trailing", 2)]
+    [Arguments("COUNTIFS", "=TRUE ", "text-trailing", 1)]
+    [Arguments("COUNTIF", "<> TRUE", "boolean-true", 1)]
+    [Arguments("SUMIF", "<> TRUE", "boolean-true", 2)]
+    [Arguments("COUNTIFS", "<> TRUE", "boolean-true", 1)]
+    [Arguments("COUNTIF", "<> TRUE", "text-leading", 0)]
+    [Arguments("SUMIF", "<> TRUE", "text-leading", 0)]
+    [Arguments("COUNTIFS", "<> TRUE", "text-leading", 0)]
+    [Arguments("COUNTIF", " FALSE", "boolean-false", 0)]
+    [Arguments("SUMIF", " FALSE", "boolean-false", 0)]
+    [Arguments("COUNTIFS", " FALSE", "boolean-false", 0)]
+    [Arguments("COUNTIF", "\tTRUE", "boolean-true", 0)]
+    [Arguments("SUMIF", "\tTRUE", "boolean-true", 0)]
+    [Arguments("COUNTIFS", "\tTRUE", "boolean-true", 0)]
+    [Arguments("COUNTIF", "TRUE", "boolean-true", 1)]
+    [Arguments("SUMIF", "TRUE", "boolean-true", 2)]
+    [Arguments("COUNTIFS", "TRUE", "boolean-true", 1)]
+    [Arguments("COUNTIF", "true", "boolean-true", 1)]
+    [Arguments("SUMIF", "true", "boolean-true", 2)]
+    [Arguments("COUNTIFS", "true", "boolean-true", 1)]
+    public async Task CriteriaFamily_PreservesWhitespaceAroundBooleanWords(
+        string function,
+        string criterion,
+        string candidate,
+        double expected
+    )
+    {
+        // Aspose.Cells 26.7.0 PLAIN/CSE: only an unpadded Boolean word is typed. Before this fix, padded
+        // Boolean candidates produced 1/2/1 instead of 0/0/0, and matching padded text produced 0 instead
+        // of 1/2/1. The <> rows moved in the opposite direction for the same classification error.
+        var formula = function switch
+        {
+            "COUNTIF" => $"=COUNTIF(A1,\"{criterion}\")",
+            "SUMIF" => $"=SUMIF(A1,\"{criterion}\",B1)",
+            "COUNTIFS" => $"=COUNTIFS(A1,\"{criterion}\",B1,\">1\")",
+            _ => throw new ArgumentOutOfRangeException(nameof(function)),
+        };
+        var workbook = new Workbook();
+        var sheet = workbook.Sheets.Add("Sheet1");
+        sheet["A1"] = candidate switch
+        {
+            "boolean-true" => new BooleanValue(true),
+            "boolean-false" => new BooleanValue(false),
+            "text-leading" => new MySheetText(" TRUE"),
+            "text-trailing" => new MySheetText("TRUE "),
+            _ => throw new ArgumentOutOfRangeException(nameof(candidate)),
+        };
+        sheet["B1"] = new NumberValue(2);
+
+        await Assert
+            .That(ExpressionParser.Parse(formula, sheet).Evaluate(workbook).ToDouble())
+            .IsEqualTo(expected);
+    }
+
+    [Test]
     public async Task CriteriaFamily_TextNumberAndNumberRemainDistinct()
     {
         await Assert.That(OnGrid("=COUNTIF(A6,1)") as double?).IsEqualTo(0.0);

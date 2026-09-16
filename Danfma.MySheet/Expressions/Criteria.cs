@@ -93,7 +93,7 @@ internal sealed class Criteria
             return new Criteria(op, numeric: true, number, rest);
         }
 
-        if (bool.TryParse(rest, out var boolean))
+        if (rest.AsSpan().Trim().Length == rest.Length && bool.TryParse(rest, out var boolean))
         {
             return new Criteria(op, numeric: false, 0, string.Empty, boolean: boolean);
         }
