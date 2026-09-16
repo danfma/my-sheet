@@ -346,6 +346,25 @@ public class DateEpochTests
             .Within(RatioTolerance);
     }
 
+    [Test]
+    public async Task YearFrac_Basis1UsesTheShortSpanCalendarRule()
+    {
+        // Aspose.Cells 26.7.0 PLAIN/CSE. MySheet previously averaged every touched year, producing
+        // 1.0013679890560876, 0.9958960328317373, and 1.0027397260273974 respectively.
+        await Assert.That(Num("=YEARFRAC(DATE(2024,1,1),DATE(2025,1,1),1)")).IsEqualTo(1d);
+        await Assert
+            .That(Num("=YEARFRAC(DATE(2023,3,1),DATE(2024,2,28),1)"))
+            .IsEqualTo(364d / 365d)
+            .Within(RatioTolerance);
+        await Assert.That(Num("=YEARFRAC(0,366,1)")).IsEqualTo(1d);
+
+        // Longer spans continue to divide by the average length of every touched calendar year.
+        await Assert
+            .That(Num("=YEARFRAC(DATE(2023,1,1),DATE(2025,1,1),1)"))
+            .IsEqualTo(731d / ((365d + 366d + 365d) / 3d))
+            .Within(RatioTolerance);
+    }
+
     // --- NETWORKDAYS / WORKDAY: the working-day family walks the REAL calendar on serials. ---
     //
     // The walk runs on SERIALS and reads each weekday off the serial through the central map, so Excel's

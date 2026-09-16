@@ -37,7 +37,7 @@ internal static class DayCount
         switch (basis)
         {
             case 1:
-                return (end - start) / AverageYearLength(YearOf(start), YearOf(end));
+                return ActualActualFraction(start, end);
             case 2:
                 return (end - start) / 360d;
             case 3:
@@ -133,6 +133,56 @@ internal static class DayCount
     private static int YearOf(double serial) => DateSerial.ToDateTimeUnchecked(serial).Year;
 
     /// <summary>
+    /// Basis-1 rule measured on Aspose.Cells 26.7.0. Within one calendar year, use that year's length. An
+    /// exact anniversary is 1. For a shorter crossing-year span, use 366 only when February 29 is in the
+    /// half-open interval (start, end]; otherwise use 365. Longer spans use the average length of every
+    /// touched year. Examples: 2024-01-01..2025-01-01 = 1; 2023-03-01..2024-02-28 = 364/365;
+    /// 2023-03-01..2024-02-29 = 365/366; 2023-01-01..2025-01-01 uses (365+366+365)/3.
+    /// </summary>
+    private static double ActualActualFraction(double startSerial, double endSerial)
+    {
+        var days = endSerial - startSerial;
+        var start = DateSerial.ToDateTimeUnchecked(startSerial);
+        var end = DateSerial.ToDateTimeUnchecked(endSerial);
+
+        if (start.AddYears(1) == end)
+        {
+            return 1d;
+        }
+
+        if (start.Year == end.Year)
+        {
+            return days / (DateTime.IsLeapYear(start.Year) ? 366d : 365d);
+        }
+
+        if (end <= start.AddYears(1))
+        {
+            var denominator = ContainsLeapDay(start, end) ? 366d : 365d;
+            return days / denominator;
+        }
+
+        return days / AverageYearLength(start.Year, end.Year);
+    }
+
+    private static bool ContainsLeapDay(DateTime start, DateTime end)
+    {
+        for (var year = start.Year; year <= end.Year; year++)
+        {
+            if (DateTime.IsLeapYear(year))
+            {
+                var leapDay = new DateTime(year, 2, 29);
+
+                if (leapDay > start && leapDay <= end)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// The Lotus year/month/day of a serial — serial 60 is 1900/2/29 — for the 30/360 bases. The range was
     /// checked by the caller, so the conversion cannot fail here.
     /// </summary>
@@ -140,9 +190,7 @@ internal static class DayCount
         _ = DateSerial.TryGetCalendar(serial, phantomFeb29: true, out year, out month, out day);
 
     /// <summary>
-    /// Denominator for basis 1 (actual/actual): the average length of every calendar year the range crosses
-    /// (MS-OI29500 note d), so a range over 2011–2012 uses (365+366)/2. A single-year range just uses that
-    /// year's length.
+    /// Denominator for a basis-1 span longer than one year: the average length of every touched calendar year.
     /// </summary>
     private static double AverageYearLength(int startYear, int endYear)
     {
