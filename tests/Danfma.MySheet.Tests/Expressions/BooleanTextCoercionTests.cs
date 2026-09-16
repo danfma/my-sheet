@@ -36,9 +36,8 @@ namespace Danfma.MySheet.Tests.Expressions;
 /// coercing it (measured: <c>SWITCH("TRUE",TRUE,1,0)</c> = 0, <c>SWITCH("TRUE","TRUE",1,0)</c> = 1).
 /// </para>
 /// <para>
-/// Deliberately NOT pinned here: <c>COUNTIF(A1:A2,TRUE)</c> answers 1 on this tree against the oracle's 0.
-/// That is criteria-family type equality — a different rule and a SILENT wrong number — and it is recorded
-/// for the compatibility sweep beside the existing criteria item, not fixed in this slice.
+/// Criteria slots preserve value kinds too: text and booleans never cross-match even when both spell TRUE or
+/// FALSE. The criteria-family matrix below pins that rule at the shared matcher.
 /// </para>
 /// </summary>
 public class BooleanTextCoercionTests
@@ -73,6 +72,58 @@ public class BooleanTextCoercionTests
     {
         var (workbook, sheet) = Grid();
         return ExpressionParser.Parse(formula, sheet).Evaluate(workbook).AsObject();
+    }
+
+    [Test]
+    [Arguments("COUNTIF", "TRUE", "0", false)]
+    [Arguments("COUNTIFS", "TRUE", "0", false)]
+    [Arguments("SUMIF", "TRUE", "0", false)]
+    [Arguments("SUMIFS", "TRUE", "0", false)]
+    [Arguments("AVERAGEIF", "TRUE", "#DIV/0!", false)]
+    [Arguments("AVERAGEIFS", "TRUE", "#DIV/0!", false)]
+    [Arguments("MAXIFS", "TRUE", "0", false)]
+    [Arguments("MINIFS", "TRUE", "0", false)]
+    [Arguments("COUNTIF", "\"TRUE\"", "0", false)]
+    [Arguments("COUNTIF", "\"=TRUE\"", "0", false)]
+    [Arguments("COUNTIF", "\"<>TRUE\"", "1", false)]
+    [Arguments("COUNTIF", "\">FALSE\"", "1", true)]
+    public async Task CriteriaFamily_DoesNotCrossMatchBooleanAndText(
+        string function,
+        string criterion,
+        string expected,
+        bool booleanCandidate
+    )
+    {
+        // Aspose.Cells 26.7.0, PLAIN/CSE: text "TRUE" against Boolean/equality criteria is 0 (was 1),
+        // while <>TRUE is 1 (was 0). >FALSE over Boolean TRUE is 1 (was 0), proving ordering stays typed.
+        var formula = function switch
+        {
+            "COUNTIF" => $"=COUNTIF(A1,{criterion})",
+            "COUNTIFS" => $"=COUNTIFS(A1,{criterion})",
+            "SUMIF" => $"=SUMIF(A1,{criterion},B1)",
+            "SUMIFS" => $"=SUMIFS(B1,A1,{criterion})",
+            "AVERAGEIF" => $"=AVERAGEIF(A1,{criterion},B1)",
+            "AVERAGEIFS" => $"=AVERAGEIFS(B1,A1,{criterion})",
+            "MAXIFS" => $"=MAXIFS(B1,A1,{criterion})",
+            "MINIFS" => $"=MINIFS(B1,A1,{criterion})",
+            _ => throw new ArgumentOutOfRangeException(nameof(function)),
+        };
+
+        var workbook = new Workbook();
+        var sheet = workbook.Sheets.Add("Sheet1");
+        sheet["A1"] = booleanCandidate ? new BooleanValue(true) : new MySheetText("TRUE");
+        sheet["B1"] = new NumberValue(10);
+        var actual = ExpressionParser.Parse(formula, sheet).Evaluate(workbook).AsObject();
+        var display = actual is ErrorValue error ? error.ErrorCode : actual?.ToString();
+        await Assert.That(display).IsEqualTo(expected);
+    }
+
+    [Test]
+    public async Task CriteriaFamily_TextNumberAndNumberRemainDistinct()
+    {
+        await Assert.That(OnGrid("=COUNTIF(A6,1)") as double?).IsEqualTo(0.0);
+        await Assert.That(OnGrid("=COUNTIF(A6,\"1\")") as double?).IsEqualTo(0.0);
+        await Assert.That(OnGrid("=COUNTIF(B1,\"=10\")") as double?).IsEqualTo(1.0);
     }
 
     // ================================================================================================

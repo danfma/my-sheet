@@ -23,6 +23,7 @@ internal sealed class Criteria
 
     private readonly Op _op;
     private readonly bool _numeric;
+    private readonly bool? _boolean;
     private readonly double _number;
     private readonly string _text;
     private readonly bool _blankOnly;
@@ -41,6 +42,7 @@ internal sealed class Criteria
         bool numeric,
         double number,
         string text,
+        bool? boolean = null,
         bool blankOnly = false,
         bool nonBlank = false
     )
@@ -49,6 +51,7 @@ internal sealed class Criteria
         _numeric = numeric;
         _number = number;
         _text = text;
+        _boolean = boolean;
         _blankOnly = blankOnly;
         _nonBlank = nonBlank;
         _regex = numeric
@@ -69,7 +72,7 @@ internal sealed class Criteria
 
         if (value.TryGetBoolean(out var b))
         {
-            return new Criteria(Op.Equal, numeric: false, 0, b ? "TRUE" : "FALSE");
+            return new Criteria(Op.Equal, numeric: false, 0, string.Empty, boolean: b);
         }
 
         var source = value.TryGetText(out var s) ? s : string.Empty;
@@ -85,9 +88,17 @@ internal sealed class Criteria
             return new Criteria(op, numeric: false, 0, rest, nonBlank: true);
         }
 
-        return double.TryParse(rest, NumberStyles.Any, CultureInfo.InvariantCulture, out var number)
-            ? new Criteria(op, numeric: true, number, rest)
-            : new Criteria(op, numeric: false, 0, rest);
+        if (double.TryParse(rest, NumberStyles.Any, CultureInfo.InvariantCulture, out var number))
+        {
+            return new Criteria(op, numeric: true, number, rest);
+        }
+
+        if (bool.TryParse(rest, out var boolean))
+        {
+            return new Criteria(op, numeric: false, 0, string.Empty, boolean: boolean);
+        }
+
+        return new Criteria(op, numeric: false, 0, rest);
     }
 
     /// <summary>
@@ -134,6 +145,26 @@ internal sealed class Criteria
                 Op.Less => cell < _number,
                 Op.GreaterOrEqual => cell >= _number,
                 Op.LessOrEqual => cell <= _number,
+                _ => false,
+            };
+        }
+
+        if (_boolean is { } criterionBoolean)
+        {
+            if (!cellValue.TryGetBoolean(out var cellBoolean))
+            {
+                return _op == Op.NotEqual;
+            }
+
+            var comparison = cellBoolean.CompareTo(criterionBoolean);
+            return _op switch
+            {
+                Op.Equal => comparison == 0,
+                Op.NotEqual => comparison != 0,
+                Op.Greater => comparison > 0,
+                Op.Less => comparison < 0,
+                Op.GreaterOrEqual => comparison >= 0,
+                Op.LessOrEqual => comparison <= 0,
                 _ => false,
             };
         }
