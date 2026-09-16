@@ -347,7 +347,7 @@ frequency ∉ {1,2,4}, basis ∉ 0..4, etc.).
 | `DOLLARFR` | `DOLLARFR(decimal_dollar, fraction)` | Preço decimal → notação fracionária. |
 | `XNPV` | `XNPV(rate, values, dates)` | Valor presente líquido de fluxos de caixa datados (real/365). |
 | `XIRR` | `XIRR(values, dates, [guess])` | Taxa interna de retorno de fluxos de caixa datados. |
-| `ACCRINT` | `ACCRINT(issue, first_interest, settlement, rate, par, frequency, [basis], [calc_method])` | Juros acumulados de um título com juros periódicos. O parâmetro booleano aceita texto `"TRUE"`/`"FALSE"` sem diferenciar maiúsculas de minúsculas e sem remover espaços; outros textos dão `#VALUE!`. |
+| `ACCRINT` | `ACCRINT(issue, first_interest, settlement, rate, par, frequency, [basis], [calc_method])` | Juros acumulados de um título com juros periódicos. O parâmetro booleano aceita texto `"TRUE"`/`"FALSE"` sem diferenciar maiúsculas de minúsculas e sem remover espaços; outros textos dão `#VALUE!`. A base 0 de títulos não normaliza um início no fim de fevereiro: de 28 de fevereiro a 31 de março conta 33/360. |
 | `ACCRINTM` | `ACCRINTM(issue, settlement, rate, par, [basis])` | Juros acumulados de um título que paga no vencimento. |
 | `DISC` | `DISC(settlement, maturity, pr, redemption, [basis])` | Taxa de desconto de um título. |
 | `INTRATE` | `INTRATE(settlement, maturity, investment, redemption, [basis])` | Taxa de juros de um título totalmente investido. |
@@ -419,8 +419,8 @@ ficou para trás e nada disso se aplica.
 | `ISOWEEKNUM` | `ISOWEEKNUM(serial)` | Número da semana ISO 8601 (semanas começam na segunda-feira; a semana 1 contém a primeira quinta-feira). |
 | `MINUTE` | `MINUTE(serial)` | Minuto (0–59) da fração de tempo. |
 | `MONTH` | `MONTH(serial)` | Mês (1–12). |
-| `NETWORKDAYS` | `NETWORKDAYS(start, end, [holidays])` | Dias úteis em `[start, end]` (inclusivo); sábado/domingo e `holidays` são excluídos. |
-| `NETWORKDAYS.INTL` | `NETWORKDAYS.INTL(start, end, [weekend], [holidays])` | `NETWORKDAYS` com um fim de semana personalizável (número 1–7/11–17 ou uma máscara de 7 caracteres `"0000011"`). Um número de fim de semana fora da tabela → `#NUM!`; uma máscara `"1111111"` (todos os dias de descanso) é um **0** legítimo aqui, não um erro — ao contrário do `WORKDAY.INTL`. |
+| `NETWORKDAYS` | `NETWORKDAYS(start, end, [holidays])` | Dias úteis em `[start, end]` (inclusivo); sábado/domingo e `holidays` são excluídos. Feriados fora do intervalo válido de seriais de data dão `#NUM!`; feriados booleanos dão `#VALUE!`. |
+| `NETWORKDAYS.INTL` | `NETWORKDAYS.INTL(start, end, [weekend], [holidays])` | `NETWORKDAYS` com um fim de semana personalizável (número 1–7/11–17 ou uma máscara de 7 caracteres `"0000011"`). Um número fora da tabela ou uma máscara malformada/com comprimento errado → `#NUM!`; uma máscara `"1111111"` é um **0** legítimo aqui, não um erro — ao contrário do `WORKDAY.INTL`. |
 | `NOW` | `NOW()` | Volátil: a data **e** hora local atuais como um serial. Veja [Funções voláteis](workbook-and-expressions.md#funções-voláteis). |
 | `SECOND` | `SECOND(serial)` | Segundo (0–59), arredondado ao segundo mais próximo. |
 | `TIME` | `TIME(hour, minute, second)` | Fração de hora do dia; componentes 0–32767 rolam, aplicados módulo 24h; negativo → `#NUM!`. |
@@ -429,9 +429,9 @@ ficou para trás e nada disso se aplica.
 | `WEEKDAY` | `WEEKDAY(serial, [return_type])` | Dia da semana; `return_type` 1/2/3 e 11–17 (veja a tabela do WEEKDAY). O dia da semana é o do Excel, herdado do Lotus e lido direto do serial: `WEEKDAY(1)` = 1 (domingo) embora 1900-01-01 tenha sido de fato uma segunda-feira — igual ao Excel. |
 | `WEEKNUM` | `WEEKNUM(serial, [return_type])` | Semana do ano; Sistema 1 para 1/2/11–17, ISO 8601 (Sistema 2) para 21. |
 | `WORKDAY` | `WORKDAY(start, days, [holidays])` | Data `days` dias úteis a partir de `start` (start excluído); negativo anda para trás. |
-| `WORKDAY.INTL` | `WORKDAY.INTL(start, days, [weekend], [holidays])` | `WORKDAY` com um fim de semana personalizável. São três respostas distintas, todas medidas no Aspose.Cells 26.6.0 (2026-09-09): um **número** de fim de semana fora de 1–7/11–17 → `#NUM!`; uma máscara de **fim de semana total** `"1111111"` → `#VALUE!`, não o `#NUM!` que a página da Microsoft sugere; e `days` = 0 nunca sai do lugar, então responde o serial de `start` mesmo sob uma máscara de fim de semana total (`WORKDAY.INTL(45366,0,"1111111")` = 45366). |
+| `WORKDAY.INTL` | `WORKDAY.INTL(start, days, [weekend], [holidays])` | `WORKDAY` com um fim de semana personalizável. Um número fora de 1–7/11–17 ou uma máscara malformada/com comprimento errado → `#NUM!`; uma máscara de **fim de semana total** `"1111111"` → `#VALUE!`; e `days` = 0 devolve `start` antes de validar o fim de semana (`WORKDAY.INTL(45366,0,"00X0011")` = 45366). |
 | `YEAR` | `YEAR(serial)` | Ano civil (1900–9999). |
-| `YEARFRAC` | `YEARFRAC(start, end, [basis])` | Fração do ano na base 0 (US 30/360), 1 (real/real), 2 (real/360), 3 (real/365), 4 (europeu 30/360). A base 0 **não tem regra de fim de fevereiro** e só puxa um `start` no fim de fevereiro para o dia 30 **depois** de testar um `end` no dia 31, então ela discorda deliberadamente do `DAYS360` em alguns pares de fim de fevereiro (veja as notas abaixo da tabela). |
+| `YEARFRAC` | `YEARFRAC(start, end, [basis])` | Fração do ano na base 0 (US 30/360), 1 (real/real), 2 (real/360), 3 (real/365), 4 (europeu 30/360). Na base 1, um aniversário exato vale 1; um intervalo menor que cruza o ano usa 366 somente quando contém 29 de fevereiro, enquanto intervalos acima de um ano usam a média dos anos tocados. A base 0 **não tem regra de fim de fevereiro** e discorda deliberadamente do `DAYS360` em alguns pares. |
 
 **O `TEXT` é o único lugar em que um 1900-02-29 é impresso** (`TEXT(60,"yyyy-mm-dd")` = `1900-02-29`) **e o
 único em que um dia zero aparece** (`TEXT(0,"yyyy-mm-dd")` = `1900-01-00`). A única exceção dentro de um

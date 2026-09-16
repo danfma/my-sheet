@@ -40,6 +40,11 @@ internal static class BondMath
     /// <summary>US (NASD) 30/360 count with Excel's start/both-date month-end rules.</summary>
     internal static int Diff360Us(DateTime s, DateTime e, Method360 method)
     {
+        if (s == e)
+        {
+            return 0;
+        }
+
         int sd = s.Day,
             sm = s.Month,
             sy = s.Year,
@@ -59,11 +64,6 @@ internal static class BondMath
         }
 
         if (sd == 31)
-        {
-            sd = 30;
-        }
-
-        if (LastFeb(s))
         {
             sd = 30;
         }
@@ -494,7 +494,7 @@ internal static class BondMath
                 cd = DaysBetween(basis, p, ncd, false);
             }
 
-            return issue <= p ? calcMethod : d / cd;
+            return issue <= p ? 1d : d / cd;
         }
 
         var (_, _, a) = DatesAggregate1(
@@ -505,6 +505,14 @@ internal static class BondMath
             Aggregate,
             days / coupDays0
         );
+        // Aspose excludes one day when basis 0 accrues across at least one complete coupon period. Its
+        // calc_method argument does not change that result (measured 182.88888888888889 for both TRUE/FALSE
+        // on issue 2008-01-01, first interest 2011-07-01, settlement 2010-04-15).
+        if (basis == 0 && issue < pcd)
+        {
+            a -= 1d / coupDays0;
+        }
+
         return par * rate / freq * a;
     }
 

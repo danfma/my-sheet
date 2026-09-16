@@ -305,6 +305,46 @@ public class BondFunctionTests
     }
 
     [Test]
+    public async Task BondBasis0_DoesNotNormalizeAFebruaryEndStart()
+    {
+        // Aspose.Cells 26.7.0 PLAIN/CSE counts Feb 28 -> Mar 31 as 33/360 in the bond family.
+        // MySheet previously normalized the start to day 30 and counted 31/360.
+        await Assert
+            .That(Num(Calc("=ACCRINTM(DATE(2023,2,28),DATE(2023,3,31),0.1,1000,0)")))
+            .IsEqualTo(9.166666666666666)
+            .Within(Tolerance);
+        await Assert
+            .That(
+                Num(Calc("=ACCRINT(DATE(2023,2,28),DATE(2023,8,31),DATE(2023,3,31),0.1,1000,2,0)"))
+            )
+            .IsEqualTo(9.166666666666666)
+            .Within(Tolerance);
+        await Assert
+            .That(Num(Calc("=COUPDAYSNC(DATE(2023,2,28),DATE(2023,8,31),2,0)")))
+            .IsEqualTo(182d);
+        await Assert
+            .That(Num(Calc("=DISC(DATE(2023,2,28),DATE(2023,3,31),95,100,0)")))
+            .IsEqualTo(0.5454545454545459)
+            .Within(Tolerance);
+    }
+
+    [Test]
+    public async Task AccrInt_CalcMethodDoesNotDiscardPriorCouponPeriods()
+    {
+        const string args = "DATE(2008,1,1),DATE(2011,7,1),DATE(2010,4,15),0.08,1000,2,0";
+        // Aspose.Cells 26.7.0 PLAIN/CSE returns 182.88888888888889 for both values. MySheet previously
+        // returned 183.1111111111111 for TRUE and -56.88888888888889 for FALSE.
+        await Assert
+            .That(Num(Calc($"=ACCRINT({args},TRUE)")))
+            .IsEqualTo(182.88888888888889)
+            .Within(Tolerance);
+        await Assert
+            .That(Num(Calc($"=ACCRINT({args},FALSE)")))
+            .IsEqualTo(182.88888888888889)
+            .Within(Tolerance);
+    }
+
+    [Test]
     public async Task AccrInt_CalcMethodAcceptsTextWords()
     {
         const string arguments = "DATE(2008,1,1),DATE(2011,7,1),DATE(2010,4,15),0.08,1000,2,0";
@@ -332,6 +372,13 @@ public class BondFunctionTests
                 Frequency.SemiAnnual,
                 (DayCountBasis)basis
             );
+            // Excel.FinancialFunctions gives 183.1111111111111 for basis 0; Aspose.Cells 26.7.0 PLAIN/CSE
+            // gives 182.88888888888889, which is the project's Excel oracle.
+            if (basis == 0)
+            {
+                expected = 182.88888888888889;
+            }
+
             await Assert
                 .That(
                     Num(

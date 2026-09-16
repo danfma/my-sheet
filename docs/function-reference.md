@@ -339,7 +339,7 @@ the whole family are cross-checked against the `ExcelFinancialFunctions` oracle.
 | `DOLLARFR` | `DOLLARFR(decimal_dollar, fraction)` | Decimal price → fractional notation. |
 | `XNPV` | `XNPV(rate, values, dates)` | Net present value of dated cash flows (actual/365). |
 | `XIRR` | `XIRR(values, dates, [guess])` | Internal rate of return of dated cash flows. |
-| `ACCRINT` | `ACCRINT(issue, first_interest, settlement, rate, par, frequency, [basis], [calc_method])` | Accrued interest for a periodic-interest security. The boolean flag accepts text `"TRUE"`/`"FALSE"` case-insensitively without trimming; other text is `#VALUE!`. |
+| `ACCRINT` | `ACCRINT(issue, first_interest, settlement, rate, par, frequency, [basis], [calc_method])` | Accrued interest for a periodic-interest security. The boolean flag accepts text `"TRUE"`/`"FALSE"` case-insensitively without trimming; other text is `#VALUE!`. Bond basis 0 does not normalize a February-end start: Feb 28 to Mar 31 counts 33/360. |
 | `ACCRINTM` | `ACCRINTM(issue, settlement, rate, par, [basis])` | Accrued interest for a maturity-paying security. |
 | `DISC` | `DISC(settlement, maturity, pr, redemption, [basis])` | Discount rate of a security. |
 | `INTRATE` | `INTRATE(settlement, maturity, investment, redemption, [basis])` | Interest rate of a fully-invested security. |
@@ -411,8 +411,8 @@ behind you and none of this applies.
 | `ISOWEEKNUM` | `ISOWEEKNUM(serial)` | ISO 8601 week number (weeks start Monday; week 1 holds the first Thursday). |
 | `MINUTE` | `MINUTE(serial)` | Minute (0–59) of the time fraction. |
 | `MONTH` | `MONTH(serial)` | Month (1–12). |
-| `NETWORKDAYS` | `NETWORKDAYS(start, end, [holidays])` | Working days in `[start, end]` (inclusive); Sat/Sun and `holidays` excluded. |
-| `NETWORKDAYS.INTL` | `NETWORKDAYS.INTL(start, end, [weekend], [holidays])` | `NETWORKDAYS` with a custom weekend (number 1–7/11–17 or a 7-char `"0000011"` mask). A weekend number outside the table → `#NUM!`; an all-weekend `"1111111"` mask is a legitimate **0** here, not an error — unlike `WORKDAY.INTL`. |
+| `NETWORKDAYS` | `NETWORKDAYS(start, end, [holidays])` | Working days in `[start, end]` (inclusive); Sat/Sun and `holidays` excluded. Holiday values outside the valid date-serial range return `#NUM!`; Boolean holidays return `#VALUE!`. |
+| `NETWORKDAYS.INTL` | `NETWORKDAYS.INTL(start, end, [weekend], [holidays])` | `NETWORKDAYS` with a custom weekend (number 1–7/11–17 or a 7-char `"0000011"` mask). A weekend number outside the table or a malformed/wrong-length mask → `#NUM!`; an all-weekend `"1111111"` mask is a legitimate **0** here, not an error — unlike `WORKDAY.INTL`. |
 | `NOW` | `NOW()` | Volatile: the current local date **and** time as a serial. See [Volatile functions](workbook-and-expressions.md#volatile-functions). |
 | `SECOND` | `SECOND(serial)` | Second (0–59), rounded to the nearest second. |
 | `TIME` | `TIME(hour, minute, second)` | Time-of-day fraction; components 0–32767 roll over, taken mod 24h; negative → `#NUM!`. |
@@ -421,9 +421,9 @@ behind you and none of this applies.
 | `WEEKDAY` | `WEEKDAY(serial, [return_type])` | Day of week; `return_type` 1/2/3 and 11–17 (see the WEEKDAY table). The weekday is Excel's Lotus-inherited one, read straight off the serial: `WEEKDAY(1)` = 1 (Sunday) although 1900-01-01 was really a Monday — matching Excel. |
 | `WEEKNUM` | `WEEKNUM(serial, [return_type])` | Week of year; System 1 for 1/2/11–17, ISO 8601 (System 2) for 21. |
 | `WORKDAY` | `WORKDAY(start, days, [holidays])` | Date `days` working days from `start` (start excluded); negative walks backward. |
-| `WORKDAY.INTL` | `WORKDAY.INTL(start, days, [weekend], [holidays])` | `WORKDAY` with a custom weekend. Three separate answers, all measured on Aspose.Cells 26.6.0 (2026-09-09): a weekend **number** outside 1–7/11–17 → `#NUM!`; an **all-weekend** `"1111111"` mask → `#VALUE!`, not the `#NUM!` the Microsoft page implies; and `days` = 0 never moves, so it answers the `start` serial even under an all-weekend mask (`WORKDAY.INTL(45366,0,"1111111")` = 45366). |
+| `WORKDAY.INTL` | `WORKDAY.INTL(start, days, [weekend], [holidays])` | `WORKDAY` with a custom weekend. A weekend number outside 1–7/11–17 or a malformed/wrong-length mask → `#NUM!`; an **all-weekend** `"1111111"` mask → `#VALUE!`; and `days` = 0 returns `start` before weekend validation (`WORKDAY.INTL(45366,0,"00X0011")` = 45366). |
 | `YEAR` | `YEAR(serial)` | Calendar year (1900–9999). |
-| `YEARFRAC` | `YEARFRAC(start, end, [basis])` | Year fraction on basis 0 (US 30/360), 1 (actual/actual), 2 (actual/360), 3 (actual/365), 4 (European 30/360). Basis 0 has **no end-of-February rule** and pulls a February-end `start` to day 30 only **after** testing a day-31 `end`, so it deliberately disagrees with `DAYS360` on some February-end pairs (see the notes below the table). |
+| `YEARFRAC` | `YEARFRAC(start, end, [basis])` | Year fraction on basis 0 (US 30/360), 1 (actual/actual), 2 (actual/360), 3 (actual/365), 4 (European 30/360). For basis 1, an exact anniversary is 1; a shorter crossing-year span uses 366 only when it contains February 29, while spans over one year use the average length of every touched year. Basis 0 has **no end-of-February rule** and deliberately differs from `DAYS360` on some February-end pairs. |
 
 **`TEXT` is the only place a 1900-02-29 is printed** (`TEXT(60,"yyyy-mm-dd")` = `1900-02-29`) **and the only
 place a day zero is** (`TEXT(0,"yyyy-mm-dd")` = `1900-01-00`). The one exception inside a format is
