@@ -327,7 +327,7 @@ The (a) matrix, all 48 cells, on both sides; every (b) row including `Sete`/`Rng
       *Why:* Two of the three MySheet answers are silent wrong numbers, which is the worst class, and the docs
       currently give a reader a value that is right only for one way of typing the formula.
 
-- [ ] **23.** Divergences Phase 10 measured and handed on. **Partly documented since:** Phase 10's a9eced2 wrote
+- [x] **23.** **SPLIT 2026-09-16 into items 85, 86 and 87** (the still-divergent rows). The other formerly grouped rows now match CSE: `COUNTA(A1:C3*H1:H2)` 9, `SUM(IF(TRUE,A1:A3,B1:B3))` 6, `ROWS/COLUMNS(A1:C3*E1:E3)` 3/3, `ROWS(ROW(A1:C3))` 3, `SUM(ROUND(A1:A3,B1:B3))` 6. Source: `.superpowers/sdd/sweep-open-items/reports/phase-0-classification.md` Section B. *Original record:* Divergences Phase 10 measured and handed on. **Partly documented since:** Phase 10's a9eced2 wrote
       up the `ROWS`/`COLUMNS`-over-a-computed-array row in the user docs as a measured deviation, so for that one
       the work left is the ENGINE and a pin; the rest below are still unwritten anywhere but here.
       Measured on Aspose.Cells 26.6.0 (2026-09-10, CSE unless noted): an OPEN range in a broadcast —
@@ -361,7 +361,7 @@ The (a) matrix, all 48 cells, on both sides; every (b) row including `Sete`/`Rng
 
 ## Controller addition after the Phase 10 final review, part 2 (2026-09-10) — measured by the Fable reviewer
 
-- [ ] **25.** A RECTANGLE as the shorter operand against a ROW vector: the oracle fills the uncovered column with
+- [x] **25.** **CLOSED 2026-09-16 (ORACLE-INCOHERENT; registered defect).** Reconstructed fixture `A1:B3=1..6`, `E5:G5=10,20,30`: CSE fills the uncovered column with 0 (SUM 330, COUNT 9, `INDEX(...,1,3)` 0), but the reverse operand order gives `#N/A`. MySheet keeps the coherent `#N/A` (SUM `#N/A`, COUNT 6). Source: `.superpowers/sdd/sweep-open-items/reports/phase-0-classification.md` Section C. *Original record:* A RECTANGLE as the shorter operand against a ROW vector: the oracle fills the uncovered column with
       **0**, not `#N/A`, whenever the rectangle has at least as many rows as the vector has columns. Measured on
       Aspose.Cells 26.6.0 (2026-09-10), CSE and plain agreeing with themselves: `SUM(A1:B3*E5:G5)` = **420** with
       `COUNT` 9 and `INDEX(...,1,3)` = **0**, against `#N/A` / 6 / `#N/A` here; likewise `SUM(A1:B4*E5:H5)` 740,
@@ -388,7 +388,7 @@ The (a) matrix, all 48 cells, on both sides; every (b) row including `Sete`/`Rng
       *Why:* An ordinary shape a user would write, where we and the oracle disagree by a whole column of values
       rather than by an error code.
 
-- [ ] **26.** The oracle's `INDEX` over a UNARY or LIFTED composite disagrees with the oracle's own element-wise
+- [x] **26.** **CLOSED 2026-09-16 (ORACLE-INCOHERENT; registered defect).** CSE `INDEX(-(A1:C3)*H1:H2,3,1)` is `#N/A`, while its own `SUM(ISERR(...)*1)`=1 and `SUM(ISNA(...)*1)`=2 show the position holds `#DIV/0!`. MySheet keeps `#DIV/0!`. Source: `.superpowers/sdd/sweep-open-items/reports/phase-0-classification.md` Section C. *Original record:* The oracle's `INDEX` over a UNARY or LIFTED composite disagrees with the oracle's own element-wise
       forms at the collision between a real error and an uncovered position. Measured (CSE, `A3` = `=1/0`):
       `INDEX(-(A1:C3)*H1:H2,3,1)`, and the `ABS`, `LEN` and `ROUND` twins, all answer `#N/A`, while
       `SUM(ISERR(-(A1:C3)*H1:H2)*1)` = 1 and `ISNA` = 2 say that same position is `#DIV/0!`. Leaf and
@@ -441,7 +441,7 @@ The (a) matrix, all 48 cells, on both sides; every (b) row including `Sete`/`Rng
 
 ## Controller additions after Phase 7's Task 5 (2026-09-10)
 
-- [ ] **30.** `ROWS` and `COLUMNS` over a single cell holding an ERROR answer the error on the oracle and `1` here:
+- [x] **30.** **CLOSED 2026-09-16 (ORACLE-INCOHERENT; registered defect).** `ROWS(E2)` over an error cell is `#DIV/0!` on the oracle, yet `ROWS(SEQUENCE(1)/0)` is 1/1 and `ROWS(FILTER(...,1/0))` is `#DIV/0!`/1: the answer depends on provenance and entry mode. MySheet keeps shape-only `ROWS`/`COLUMNS` (1). Source: `.superpowers/sdd/sweep-open-items/reports/phase-0-classification.md` Section C. *Original record:* `ROWS` and `COLUMNS` over a single cell holding an ERROR answer the error on the oracle and `1` here:
       measured `ROWS(E2)` and `ROWS(E2:E2)` with `E2` = `=1/0` give `#DIV/0!` there, `1` here (both entry modes).
       Pre-existing, on the reference path rather than the array path Phase 7 added, so that phase left it untouched.
       Note the oracle also distinguishes a 1x1 error by PROVENANCE, which is why this is not a one-line fix:
@@ -597,7 +597,7 @@ Aspose.Cells 26.6.0 and 26.7.0 (identical, PLAIN and CSE; table in that epic's l
 - [ ] **47.** `UnionReference` never expands a table area: `SUM((Tabela1[Valor],A1:A3))` is 14 here, 74 on the oracle.
 - [ ] **48.** Formula-text write-back drops a sheet qualifier on `#REF!` (`=Other!#REF!+1` → `=#REF!+1`) and the reference after
       a deleted-sheet `#REF!` (`=#REF!A1` → `=#REF!`). The value matches the oracle; documented by item 43's phase.
-- [ ] **49.** Error criteria in the criteria family: `COUNTIF(B1:B3,#N/A)` is 2 here, 1 on the oracle; `SUMIF(…,NA(),…)` is 4 vs 1;
+- [ ] **49.** **Re-measured 2026-09-16:** the recorded `COUNTIF(B1:B3,#N/A)`/`SUMIF(...)` rows could not be reproduced without their omitted fixture (explicit two-`#N/A` fixtures match 2 and 4). The item stays open for `SUMPRODUCT(A1:A3,INDIRECT("zz"))`: `#VALUE!` here, `#REF!`/`#REF!` on the oracle. *Original record:* Error criteria in the criteria family: `COUNTIF(B1:B3,#N/A)` is 2 here, 1 on the oracle; `SUMIF(…,NA(),…)` is 4 vs 1;
       `SUMPRODUCT(A1:A3,INDIRECT("zz"))` is `#VALUE!` vs `#REF!`.
 - [ ] **50.** A NAME on both sides of `:` (`ErrCell:ErrCell`) mis-parses as an open range with a garbage column number.
 
@@ -621,7 +621,7 @@ Source: `.superpowers/sdd/sweep-robustness-parser/reports/phase-0-remeasure.md` 
 
 These were measured on Aspose.Cells 26.7.0 during [sweep 31/35-43](../excel-compatibility-sweep-31-35-43.md). All are pre-existing or out of that sweep's scope; each source report lives under `.superpowers/sdd/sweep-31-35-43/`.
 
-- [ ] **51.** HLOOKUP with a row index past a one-row literal table: `HLOOKUP(2,A1:C1,2,FALSE)` is `#REF!` here and `#N/A`/`#N/A` on the oracle. The oracle is self-inconsistent: its single-cell form `HLOOKUP(1,A1,2,FALSE)` answers `#REF!`. [Likely] real Excel answers `#REF!`. Decide on principle.
+- [x] **51.** **CLOSED 2026-09-16 (NOW-MATCHES).** On Aspose.Cells 26.7.0, `HLOOKUP(2,A1:C1,2,FALSE)` and `HLOOKUP(1,A1,2,FALSE)` are both `#REF!`/`#REF!`, equal to MySheet v3.22.0; the oracle drifted since the record. Source: `.superpowers/sdd/sweep-open-items/reports/phase-0-classification.md`. *Original record:* HLOOKUP with a row index past a one-row literal table: `HLOOKUP(2,A1:C1,2,FALSE)` is `#REF!` here and `#N/A`/`#N/A` on the oracle. The oracle is self-inconsistent: its single-cell form `HLOOKUP(1,A1,2,FALSE)` answers `#REF!`. [Likely] real Excel answers `#REF!`. Decide on principle.
       *Source:* `review/phase-2-adversarial.md`.
 - [x] **52.** **CLOSED 2026-09-15 by sweep robustness-parser Phase 3** (`ef0d677`, `aa65565`, `3301afc`, `f68401e`, `83c8985`): INDEX arity is now 2-4, and one `TrySelectArea` helper selects the union area before `ValidateAxes`. A missing sheet in an unselected area does not poison the result. Registered oracle defect: `INDEX(U,2,1,2)` over a defined-name union, where MySheet keeps 20. `.superpowers/sdd/sweep-robustness-parser/` (plan `plans/sweep-robustness-parser.md`). *Original record:* INDEX's fourth argument (`area_num`) is not supported: the registry arity is 3, so `INDEX(A1,1,1,1)` fails to parse, while the oracle gives 1, and `INDEX(A1,1,1,2)` gives `#REF!`. This is feature work: parse the argument, then select an area of a union reference.
       *Source:* `review/phase-3-round-2.md` I5.
@@ -702,7 +702,7 @@ These were measured on Aspose.Cells 26.7.0 during [sweep 31/35-43](../excel-comp
       *Source:* `.superpowers/sdd/sweep-robustness-parser/review/phase-2-round-6.md`.
 - [ ] **70.** The space intersection operator does not parse. `XMATCH("a*",A1:A3 A1:A2,2)` fails to parse here. The oracle row was not measured, because the shared probe stops at the parse failure. Measure `SUM(A1:B2 B1:C3)` and friends before implementing. The operator is also rejected between structured references: `SUM(Tabela1[[Valor]:[Qtd]] Tabela1[[Qtd]:[Sales Amount]])` throws `ParseException: Expected RParen but found 'Tabela1'` here and gives 600/600 on the oracle (PLAIN/CSE; `Tabela1` on `Data!A1:D4` with rows `(1,10,100,1000)`…`(3,30,300,3000)`).
       *Source:* same, plus `.superpowers/sdd/sweep-robustness-parser/review/phase-4-round-1.md`.
-- [ ] **71.** A lifted computed lookup array in XMATCH mode 2: `XMATCH("a*",A1:A3&"",2)` is `#VALUE!` here and on the oracle's PLAIN, and 2 on its CSE. Same family as item 44 (a lookup array slot over a lifted computation).
+- [x] **71.** **CLOSED 2026-09-16 (NOW-MATCHES).** `XMATCH("a*",A1:A3&"",2)` is 2 in MySheet v3.22.0, equal to CSE 2 (PLAIN `#VALUE!`). Source: `.superpowers/sdd/sweep-open-items/reports/phase-0-classification.md`. *Original record:* A lifted computed lookup array in XMATCH mode 2: `XMATCH("a*",A1:A3&"",2)` is `#VALUE!` here and on the oracle's PLAIN, and 2 on its CSE. Same family as item 44 (a lookup array slot over a lifted computation).
       *Source:* same.
 - [ ] **72.** xlsx export does not write table definitions. `ExcelExport.cs:50-132` emits no table parts or relationships, so a workbook with a registered table and structured-reference formulas does not round-trip:
       - **MySheet reload:** the reload has `tables=0`, and `SUM(Tabela1[[Valor]:[Qtd]])` keeps its text but evaluates to `#NAME?`.
@@ -715,7 +715,7 @@ These were measured on Aspose.Cells 26.7.0 during [sweep 31/35-43](../excel-comp
       - Earlier measurements recorded `Tabela1[@Valor]` outside the table as `#VALUE!` on the oracle; those rows are pinned in `ParseExceptionTests`.
       - Implementing this needs formula-cell context in structured-reference resolution. Measure the inside-table, outside-table and span forms first.
       *Source:* `.superpowers/sdd/sweep-robustness-parser/reports/phase-4.md`, `reports/phase-4-fix-r2.md`.
-- [ ] **74.** A LET-bound reference used as a range-operator endpoint. `LET(r,INDEX(B1:B4,2),SUM(r:B4))` over `B1:B4 = 0, ="", absent, 5` gives 20 here, at `856a6c5`, `e9ddbda` and `f5fde75` alike. The oracle gives 5/5 (PLAIN/CSE), which is `SUM(B2:B4)`: the oracle treats `r` as the reference `B2`.
+- [ ] **74.** **Re-measured 2026-09-16:** MySheet v3.22.0 now gives 12, and the oracle still gives 5. The direct `SUM(INDEX(B1:B4,2):B4)` already matches 5; the LET- and OFFSET-bound endpoints diverge. *Original record:* A LET-bound reference used as a range-operator endpoint. `LET(r,INDEX(B1:B4,2),SUM(r:B4))` over `B1:B4 = 0, ="", absent, 5` gives 20 here, at `856a6c5`, `e9ddbda` and `f5fde75` alike. The oracle gives 5/5 (PLAIN/CSE), which is `SUM(B2:B4)`: the oracle treats `r` as the reference `B2`.
       - Measure the direct form `SUM(INDEX(B1:B4,2):B4)` and other LET-bound constructions (`B1:r`, OFFSET-derived endpoints) before fixing.
       - Controller ruling: review round 3 attributed this to the Phase 5b LET reference carry and proposed removing that carry from `TryResolveRaw`. Both are rejected, because `856a6c5` already returned 20 and the carried reference makes `ISREF`/`ROW` match the oracle.
       *Source:* `.superpowers/sdd/sweep-robustness-parser/review/phase-5b-round-3.md` (Important 4).
@@ -732,7 +732,7 @@ These were measured on Aspose.Cells 26.7.0 during [sweep 31/35-43](../excel-comp
       - Its one-element siblings already follow the element-skipping CSE route: `LOOKUP(1,{1}/0)`, `LOOKUP(1,A1/0)` and `LOOKUP(1,A1:A1/0)` all give `#N/A` = PLAIN = CSE.
       - Decide whether a literal scalar vector should also skip. Measure `LOOKUP(1,NA())`, `LOOKUP(1,#DIV/0!)` and `LOOKUP(1,SQRT(-1))` first.
       *Source:* `.superpowers/sdd/sweep-robustness-parser/reports/phase-5b-fix-r6.md` (rows to register).
-- [ ] **78.** A LOOKUP result slot that selects an unresolved name through CHOOSE splits on the oracle and contradicts its IF twin. `LOOKUP(2,B1:B4,CHOOSE(1,NoSuch,C1:C4))` gives PLAIN `#N/A` and CSE `#NAME?`, while `LOOKUP(2,B1:B4,IF(TRUE,NoSuch,C1:C4))` gives `#N/A` in both modes.
+- [x] **78.** **CLOSED 2026-09-16 (ORACLE-INCOHERENT; registered defect).** The CHOOSE result-slot split (PLAIN `#N/A`, CSE `#NAME?`) contradicts the IF twin (`#N/A`/`#N/A`), and SWITCH gives `#NAME?`/`#NAME?`, a third selector behaviour. MySheet keeps the IF-consistent `#N/A`. Source: `.superpowers/sdd/sweep-open-items/reports/phase-0-classification.md`. *Original record:* A LOOKUP result slot that selects an unresolved name through CHOOSE splits on the oracle and contradicts its IF twin. `LOOKUP(2,B1:B4,CHOOSE(1,NoSuch,C1:C4))` gives PLAIN `#N/A` and CSE `#NAME?`, while `LOOKUP(2,B1:B4,IF(TRUE,NoSuch,C1:C4))` gives `#N/A` in both modes.
       - MySheet gives `#N/A` for both. It was `#NAME?` at `fe2c7bc` and became `#N/A` with Phase 5b's structural-vector work (`5092106`).
       - Controller ruling (2026-09-15): the oracle is split and its CSE value is incoherent with its own IF twin, so MySheet keeps the IF-consistent `#N/A` and this is an oracle-defect candidate. Re-measure with other selectors (`INDEX`, `SWITCH`) before deciding whether to follow CSE.
       *Source:* `.superpowers/sdd/sweep-robustness-parser/reports/phase-5b-fix-r7.md`.
@@ -768,8 +768,19 @@ These were measured on Aspose.Cells 26.7.0 during [sweep 31/35-43](../excel-comp
       *Source:* same (M3).
 - [ ] **84.** `ROW`/`COLUMN` build an array stream only to answer `#REF!`: `ArrayEvaluation.TryStream(only, context, out _)` at `Lookup/Row.cs:40` and `Lookup/LookupFunctions.cs:396`. Use the reject-only probe (`!IsBareReferenceNode && IsArrayEligible`) that `Index.TryResolveReference` uses. This is cost only, with no double draw.
       *Source:* same (M6).
+- [ ] **85.** An open-range broadcast against a bounded vector: `SUM(A:A*E1:E3)` over `A1:A3 = 1,2,3`, `E1:E3 = 1,2,3` is `#VALUE!` here, `#VALUE!` on the oracle's PLAIN and `#N/A` on its CSE.
+      *Source:* split from item 23, `.superpowers/sdd/sweep-open-items/reports/phase-0-classification.md` Section B.
+- [ ] **86.** `ROWS` over a lifted open-range computation: `ROWS(A:A*1)` with `A1 = 1` is `#VALUE!` here and 1048576/1048576 on the oracle.
+      *Source:* same.
+- [ ] **87.** A union lifted through arithmetic: `SUM((A1:A2,A3:A3)*1)` over `A1:A3 = 1,2,3` is `#VALUE!` here, `#VALUE!` on the oracle's PLAIN and 6 on its CSE.
+      *Source:* same.
 
 **Registered oracle defects** (MySheet keeps its coherent answer; do not "fix"):
+- Items 25, 26, 30 and 78 (closed 2026-09-16; evidence in `.superpowers/sdd/sweep-open-items/reports/phase-0-classification.md`):
+  - **25:** rectangle-versus-row broadcast zero-fills only in one operand order.
+  - **26:** CSE `INDEX` over a lifted composite contradicts its own `ISERR`/`ISNA` twins.
+  - **30:** `ROWS`/`COLUMNS` over errors depend on provenance and entry mode.
+  - **78:** CHOOSE, IF and SWITCH selectors disagree in the LOOKUP result slot.
 - Reversed structured column span: `Tabela1[[Qtd]:[Valor]]` is internally incoherent on Aspose 26.7.0, with PLAIN = CSE. It gives `ROWS` 3 but `COLUMNS` 0, `INDEX(...,1,1)` `#REF!`, `COUNTIF(...,">15")` 0 and `SUM(OFFSET(...,0,0))` 6600, while `SUM` is 660 and `XLOOKUP(2,Main!A1:A3,...)` returns the full two-column row (220). Aspose stores the text un-normalised. No single region explains those values together. MySheet normalises the endpoints to the forward region (3x2), so every consumer matches `Tabela1[[Valor]:[Qtd]]`: 3/2/10/60/660/220/5/1. Registered 2026-09-15; source `.superpowers/sdd/sweep-robustness-parser/reports/phase-4-fix-r1.md`.
 - Reverse wildcard-mode search with an ABSENT key when the LAST candidate is absent: Aspose PLAIN and CSE return position 1 even when position 1 does not match. `XMATCH(D1,A1:A3,2,-1)` with `D1` absent gives 1 over `5,="",absent`, `7,0,absent`, `="",0,absent`, `0,absent,absent`, `0,="",absent` and `absent,absent`. The same key returns the absent position when it is not last (`0,absent,=""` gives 2, `="",absent,0` gives 2), a populated `A10` changes nothing, and forward search over `0,5` is `#N/A` (zero never matches an absent key). [Likely] this is the same last-position reverse-search defect as the array row below. MySheet keeps the coherent symmetric answer: the last absent cell, else `#N/A`. Registered 2026-09-16; source `.superpowers/sdd/sweep-robustness-parser/final-gate/fix-wave-review-r2.md`.
 - Reverse wildcard search over an ARRAY: `XMATCH("a*",{"x","ab"},2,-1)` gives 1 on Aspose PLAIN and CSE. Its range twin `XMATCH("a*",A1:A2,2,-1)` over the same values gives 2, and position 1 holds `"x"`, which does not match `"a*"`. `XLOOKUP("a*",{"x","ab"},{1,2},,2,-1)` returns the value at position 1 for the same reason. MySheet keeps 2, the range answer. Registered 2026-09-15; source `.superpowers/sdd/sweep-robustness-parser/reports/phase-2-fix-r5.md`.
@@ -778,6 +789,8 @@ These were measured on Aspose.Cells 26.7.0 during [sweep 31/35-43](../excel-comp
 - `COLUMNS(XLOOKUP(3,A1:A4,B1:D4))` is 1 while its own `SUM` gives 2220.
 
 ## Implementation items
+
+> **Historical (2026-09-16):** these checkboxes are Phase 11's original implementation checklist. The work shipped long ago; they are not open sweep items and are kept for the record only.
 
 - [ ] **1.** Create `tests/Danfma.MySheet.Tests/Expressions/ExcelCompatibilitySweepTests.cs` holding the acceptance pins for (a)-(f) ONLY, each carrying **Aspose's** value and each therefore failing on `1b1e2d3` with the MySheet value named in the comment. Reuse `MathAggregateTests`'s `Calc(formula, params (string Id, object Value)[] cells)` shape (it is the nearest sibling; copy the helper rather than making it public). Pins, with today's failing value in brackets: **(a)** on the (a) fixture — `AGGREGATE(9,o,C1:C3)` = 8 for o in 0..3 [today 5] and 11 for o in 4..7 [passes], `AGGREGATE(9,o,F1:F3)` = 11 for all o in 0..7 [today 8 at 0-3], `AGGREGATE(3,o,C1:C3)` = 2 for 0..3 [today 1] and 3 for 4..7, `AGGREGATE(3,o,F1:F3)` = 3 for all o [today 2 at 0-3], `AGGREGATE(9,o,D1:D3)` = 8 / 11 and `SUBTOTAL(9,C1:C3)` = 8, `SUBTOTAL(3,C1:C3)` = 2, `SUBTOTAL(9,F1:F3)` = 11 as no-regression pins [all pass today]. **(b)** `SUBTOTAL(9,7)`, `SUBTOTAL(9,A1:A3,7)`, `SUBTOTAL(2,7)`, `SUBTOTAL(3,7)`, `SUBTOTAL(9,"7")`, `SUBTOTAL(9,TRUE)`, `SUBTOTAL(9,A1:A3,"")`, `AGGREGATE(9,4,7)`, `AGGREGATE(9,6,7)`, `AGGREGATE(9,4,A1:A3,7)`, `AGGREGATE(9,0,A1:A3,7)` → `ErrorValue.NotValue` [today 7/21/1/1/0/0/14/7/7/21/21], plus the no-regression pins `AGGREGATE(9,4,A1:A3,B1)` = 15, `SUBTOTAL(9,A1)` = 5, `AGGREGATE(15,6,7,1)` = `AGGREGATE(15,4,7,1)` = `AGGREGATE(14,6,7,1)` = `AGGREGATE(16,6,7,0.5)` = 7, and `AGGREGATE(15,6,1/0,1)` → `ErrorValue.NotValue` [today `#DIV/0!`]. **(c)** `MODE.SNGL(A1:A4)` = 2 on 2,1,1,2 [today 1]; = 1 on 1,2,2,1 [today 2]; `MODE.SNGL(A1:A6)` = 3 on 3,1,2,1,2,3 [today 1]; and `MODE(...)` / `AGGREGATE(13,4,...)` equal to it on each. **(d)** the seven `#DIV/0!` rows of (d)'s table [today `#NUM!`], plus `AGGREGATE(15,0,E2:E2,1)` = `#DIV/0!`, `AGGREGATE(15,6,G1:G1,1)` = `#NUM!`, `AGGREGATE(15,6,E1:E1,1)` = 5, `AGGREGATE(15,6,E1:E2,1)` = 5, `AGGREGATE(15,6,E2:E3,1)` = 9, `AGGREGATE(9,6,E2)` = 0 as no-regression pins. **(e)** MOVED TO PHASE 11a — DELIVERED 2026-09-10 in `tests/Danfma.MySheet.Tests/Expressions/DefinedNameArrayEligibilityTests.cs` (the pins are `COUNT((Rng<>"")*1)` = 3 [was 1], `SUM((Rng<>0)*1)` = 2 [was 1], `SMALL(IF(Rng>0,Rng),1)` = 5 [was 0], each asserted EQUAL to its literal-range twin exactly as this half asked; do NOT duplicate them here). **(f)** all fifteen `IF`/`CHOOSE` rows of (f)'s table.
       *Files:* `tests/Danfma.MySheet.Tests/Expressions/ExcelCompatibilitySweepTests.cs`
