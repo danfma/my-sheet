@@ -66,7 +66,8 @@ internal static class DateTextParser
             return true;
         }
 
-        return double.TryParse(text, NumberStyles.Any, CultureInfo.InvariantCulture, out serial);
+        serial = 0d;
+        return false;
     }
 
     /// <summary>

@@ -114,6 +114,24 @@ public class DateConstructionTests
     }
 
     [Test]
+    [Arguments("45363")]
+    [Arguments("1")]
+    [Arguments("0")]
+    [Arguments("45363.7")]
+    [Arguments("1e3")]
+    [Arguments("(5)")]
+    [Arguments("$1,000")]
+    [Arguments("45,363")]
+    [Arguments(" 45363 ")]
+    public async Task DateValue_RejectsNumericText(string text)
+    {
+        // Aspose.Cells 26.7.0 PLAIN/CSE returns #VALUE! for every row. MySheet previously accepted numeric
+        // text through the holiday parser, returning 45363, 1, 45363.7, 1000, 45363 and 45363 respectively
+        // for the six parseable rows instead of #VALUE!.
+        await Assert.That(Calc($"=DATEVALUE(\"{text}\")")).IsEqualTo(ErrorValue.NotValue);
+    }
+
+    [Test]
     public async Task TimeValue_ParsesTimeFraction()
     {
         // TIMEVALUE page: "2:24 AM"→0.10; "22-Aug-2011 6:35 AM"→0.2743 (rounded display; date part
@@ -123,6 +141,15 @@ public class DateConstructionTests
             .That(Num(Calc("=TIMEVALUE(\"22-Aug-2011 6:35 AM\")")))
             .IsEqualTo(23700d / 86400d)
             .Within(Tolerance);
+    }
+
+    [Test]
+    [Arguments("0.5")]
+    [Arguments("45363.25")]
+    public async Task TimeValue_RejectsNumericText(string text)
+    {
+        // Aspose.Cells 26.7.0 PLAIN/CSE and MySheet both return #VALUE!; this guards the date-parser split.
+        await Assert.That(Calc($"=TIMEVALUE(\"{text}\")")).IsEqualTo(ErrorValue.NotValue);
     }
 
     [Test]

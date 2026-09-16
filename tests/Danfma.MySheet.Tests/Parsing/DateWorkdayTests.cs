@@ -185,6 +185,57 @@ public class DateWorkdayTests
     }
 
     [Test]
+    [Arguments("45363", 10, 45370)]
+    [Arguments("1", 11, 45369)]
+    [Arguments("0", 11, 45369)]
+    [Arguments("45363.7", 10, 45370)]
+    [Arguments("1e3", 11, 45369)]
+    [Arguments("$1,000", 11, 45369)]
+    [Arguments("45,363", 10, 45370)]
+    [Arguments(" 45363 ", 10, 45370)]
+    public async Task WorkdayFamily_CoercesNumericHolidayText(
+        string text,
+        double expectedNetworkDays,
+        double expectedWorkday
+    )
+    {
+        // Aspose.Cells 26.7.0 PLAIN/CSE gives these values. MySheet previously returned #VALUE! for the
+        // currency rows; all other rows already matched and guard the shared numeric-text coercion.
+        await Assert
+            .That(Num(Calc($"=NETWORKDAYS(45362,45376,\"{text}\")")))
+            .IsEqualTo(expectedNetworkDays);
+        await Assert.That(Num(Calc($"=WORKDAY(45362,5,\"{text}\")"))).IsEqualTo(expectedWorkday);
+    }
+
+    [Test]
+    public async Task WorkdayFamily_ParenthesizedNegativeHolidayIsNum()
+    {
+        // Aspose.Cells 26.7.0 PLAIN/CSE coerces "(5)" to -5, then rejects the negative serial as #NUM!.
+        // MySheet already matched; this pins the shared coercion after moving numeric text out of date parsing.
+        await Assert.That(Calc("=NETWORKDAYS(45362,45376,\"(5)\")")).IsEqualTo(ErrorValue.Number);
+        await Assert.That(Calc("=WORKDAY(45362,5,\"(5)\")")).IsEqualTo(ErrorValue.Number);
+    }
+
+    [Test]
+    [Arguments("45363", 10, 45370)]
+    [Arguments("$1,000", 11, 45369)]
+    [Arguments("45,363", 10, 45370)]
+    public async Task WorkdayIntlFamily_CoercesNumericHolidayText(
+        string text,
+        double expectedNetworkDays,
+        double expectedWorkday
+    )
+    {
+        // Aspose.Cells 26.7.0 PLAIN/CSE matches the non-INTL twins for all three measured rows.
+        await Assert
+            .That(Num(Calc($"=NETWORKDAYS.INTL(45362,45376,1,\"{text}\")")))
+            .IsEqualTo(expectedNetworkDays);
+        await Assert
+            .That(Num(Calc($"=WORKDAY.INTL(45362,5,1,\"{text}\")")))
+            .IsEqualTo(expectedWorkday);
+    }
+
+    [Test]
     public async Task Workday_MatchesTheDocExamples()
     {
         // WORKDAY page: start 10/1/2008, 151 days → 4/30/2009; with holidays 11/26/2008,12/4/2008,1/21/2009

@@ -111,9 +111,12 @@ internal static class WorkdayMath
 
             if (value.TryGetText(out var text))
             {
-                if (!DateTextParser.TryParseSerial(text, out serial))
+                if (
+                    !DateTextParser.TryParseSerial(text, out serial)
+                    && ComputedValue.Text(text).CoerceToNumber(out serial) is { } textError
+                )
                 {
-                    return Error.Value;
+                    return textError;
                 }
             }
             else if (value.Kind == ComputedValueKind.Boolean)

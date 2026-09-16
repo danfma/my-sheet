@@ -127,6 +127,13 @@ public class EvaluateNativeTests
         await Assert.That(ComputedValue.Text("3.5").CoerceToNumber(out var text)).IsNull();
         await Assert.That(text).IsEqualTo(3.5);
 
+        // Aspose.Cells 26.7.0 PLAIN/CSE: ="$1,000"*1 is 1000 and ="45,363"*1 is 45363. The same
+        // formula-number coercion is used for text holidays.
+        await Assert.That(ComputedValue.Text("$1,000").CoerceToNumber(out var currency)).IsNull();
+        await Assert.That(currency).IsEqualTo(1000d);
+        await Assert.That(ComputedValue.Text("45,363").CoerceToNumber(out var grouped)).IsNull();
+        await Assert.That(grouped).IsEqualTo(45363d);
+
         await Assert.That(ComputedValue.Blank.CoerceToNumber(out var blank)).IsNull();
         await Assert.That(blank).IsEqualTo(0.0);
 
