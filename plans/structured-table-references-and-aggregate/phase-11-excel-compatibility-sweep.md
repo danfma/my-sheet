@@ -228,7 +228,7 @@ The (a) matrix, all 48 cells, on both sides; every (b) row including `Sete`/`Rng
 
 ## Controller additions after verification, part 2 (2026-09-09) — measured by Phase 9's Task 3
 
-- [ ] **16.** `BondMath.Diff360Us` keeps a start-of-February rule Aspose lacks — the same shape as the one Phase 9
+- [x] **16.** **CLOSED 2026-09-16 by sweep open-items batch C** (`9b6c5ca`, `dd194bb`): the Feb-end normalisation and the `s == e` shortcut were removed from `Diff360Us`; the ACCRINTM and COUPDAYSNC rows equal the oracle. The broader bond derivations are registered as items 88 and 89, and `COUPDAYSNC` basis 4 negative as an oracle defect. Source: `.superpowers/sdd/sweep-open-items/` (ledger `progress.md`, reviews `review/batch-c-round-1..6.md`, gate `final-gate/batch-c-fable.md`). *Original record:* `BondMath.Diff360Us` keeps a start-of-February rule Aspose lacks — the same shape as the one Phase 9
       removed from `DayCount`'s basis 0, but in the bond path, which Phase 9 deliberately left alone because no
       1900 row depends on it. Measured on Aspose.Cells 26.6.0 (PLAIN, 2026-09-09):
       `ACCRINT(DATE(2023,2,28),DATE(2023,8,31),DATE(2023,3,31),0.1,1000,2,0)` = **9.1667** (33/360) against
@@ -240,7 +240,7 @@ The (a) matrix, all 48 cells, on both sides; every (b) row including `Sete`/`Rng
       *Why:* A generic divergence on modern dates in the accrual functions, not a 1900 edge, so every real bond
       workbook is affected.
 
-- [ ] **17.** `YEARFRAC` basis 1 (actual/actual) is wrong on ORDINARY MODERN spans, not just at the day zero.
+- [x] **17.** **CLOSED 2026-09-16 by sweep open-items batch C** (`44cfdd4`, `dd194bb`, `4aa3767`): basis 1 uses the year length for same-year spans, and 366 for spans of at most one year when Feb 29 falls in `(start,end]` (confirmed by 16 rows in both orders), otherwise the average year length. The anniversary branch is kept only at the phantom-1900 epoch. Source: `.superpowers/sdd/sweep-open-items/` (ledger `progress.md`, reviews `review/batch-c-round-1..6.md`, gate `final-gate/batch-c-fable.md`). *Original record:* `YEARFRAC` basis 1 (actual/actual) is wrong on ORDINARY MODERN spans, not just at the day zero.
       **Re-scoped 2026-09-09 after Phase 9's final reviewer measured it — my earlier text called it a day-zero
       artefact, which hid the real defect.** Measured on Aspose.Cells 26.6.0 (PLAIN, 2026-09-09), Aspose first:
       `YEARFRAC(DATE(2024,1,1),DATE(2025,1,1),1)` = **1** against 1.0013680 here;
@@ -258,7 +258,7 @@ The (a) matrix, all 48 cells, on both sides; every (b) row including `Sete`/`Rng
       *Why:* Every interest and accrual figure computed on basis 1 over a year boundary is currently off, and the
       error is small enough to pass unnoticed in a spreadsheet and large enough to matter in money.
 
-- [ ] **18.** A malformed or wrong-length `WORKDAY.INTL` / `NETWORKDAYS.INTL` weekend mask is **`#NUM!`** on the
+- [x] **18.** **CLOSED 2026-09-16 by sweep open-items batch C** (`28b2244`, `4aa3767`): a malformed weekend mask is `#NUM!`. WORKDAY.INTL's zero-day shortcut precedes weekend and holiday validation, while WORKDAY validates holidays first. Source: `.superpowers/sdd/sweep-open-items/` (ledger `progress.md`, reviews `review/batch-c-round-1..6.md`, gate `final-gate/batch-c-fable.md`). *Original record:* A malformed or wrong-length `WORKDAY.INTL` / `NETWORKDAYS.INTL` weekend mask is **`#NUM!`** on the
       oracle, not `#VALUE!`. Measured on Aspose.Cells 26.6.0 (PLAIN, 2026-09-09) by Phase 9 Task 4:
       `WORKDAY.INTL(45366,5,"00X0011")`, `(...,"000011")`, `NETWORKDAYS.INTL(45362,45376,"00X0011")`,
       `(...,"000011")` and `(...,"0000011X")` all answer `#NUM!`; MySheet answers `#VALUE!`. **This one contradicts
@@ -415,7 +415,7 @@ The (a) matrix, all 48 cells, on both sides; every (b) row including `Sete`/`Rng
       *Why:* Two reviewers found it independently while checking M2's bound, and M2 shipped closing one of three
       doors.
 
-- [ ] **28.** `COUNTIF` counts a cell holding the TEXT `"TRUE"` as the boolean TRUE. Measured on Aspose.Cells 26.6.0
+- [x] **28.** **CLOSED 2026-09-16 by sweep open-items batch C** (`a90c321`, `240ec38`, `4aa3767`, `e4549c4`): the shared `Criteria` carries a Boolean discriminator. An unpadded `TRUE`/`FALSE` criterion matches only Boolean cells. Text cells (including padded `" TRUE"`) never cross-match Booleans, and wildcard text criteria treat Boolean cells as a type mismatch (only `<>` succeeds). Numeric criteria follow the measured per-operator text-cell rule: equality converts numeric text, `<>` includes every text cell, and ordered operators never match text. Source: `.superpowers/sdd/sweep-open-items/` (ledger `progress.md`, reviews `review/batch-c-round-1..6.md`, gate `final-gate/batch-c-fable.md`). *Original record:* `COUNTIF` counts a cell holding the TEXT `"TRUE"` as the boolean TRUE. Measured on Aspose.Cells 26.6.0
       (2026-09-10, both entry modes agreeing) while investigating a user report about `IF`:
       `COUNTIF(A1:A2,TRUE)` and `COUNTIF(A1:A2,"TRUE")` are **0** on the oracle against **1** here, with `A1` holding
       the text `"TRUE"`. `SUMPRODUCT(--(A1:A2=TRUE))` is 0 on both, so plain comparison already distinguishes the
@@ -427,7 +427,7 @@ The (a) matrix, all 48 cells, on both sides; every (b) row including `Sete`/`Rng
 
 ## Controller addition after Phase 11b (2026-09-10)
 
-- [ ] **29.** Eight boolean FLAG slots reject the text `TRUE` and `FALSE` where the oracle coerces them. Measured by
+- [x] **29.** **CLOSED 2026-09-16 by sweep open-items batch C** (`89befd0`): the nine flag slots (VLOOKUP, LOOKUP, HLOOKUP, ADDRESS, TEXTJOIN, FIXED, DAYS360, VDB, ACCRINT) use `CoerceToBoolAllowingTextWords`, while `AND`/`OR` stay strict. Ruled not an item: Aspose's VDB `no_switch` and ACCRINT `calc_method` ignore the text content, and MySheet keeps the narrow rule. Source: `.superpowers/sdd/sweep-open-items/` (ledger `progress.md`, reviews `review/batch-c-round-1..6.md`, gate `final-gate/batch-c-fable.md`). *Original record:* Eight boolean FLAG slots reject the text `TRUE` and `FALSE` where the oracle coerces them. Measured by
       Phase 11b on Aspose.Cells 26.6.0 (2026-09-10, both entry modes agreeing) across every remaining caller of
       `ValueCoercion.CoerceToBool`: `VLOOKUP(5,D1:D3,1,"TRUE")`, `HLOOKUP`'s range_lookup,
       `ADDRESS(1,1,1,"TRUE")` = `$A$1`, `TEXTJOIN(",","TRUE",…)` = `a,b`, `FIXED(1234.567,1,"TRUE")` = 1234.6,
@@ -597,7 +597,7 @@ Aspose.Cells 26.6.0 and 26.7.0 (identical, PLAIN and CSE; table in that epic's l
 - [ ] **47.** `UnionReference` never expands a table area: `SUM((Tabela1[Valor],A1:A3))` is 14 here, 74 on the oracle.
 - [ ] **48.** Formula-text write-back drops a sheet qualifier on `#REF!` (`=Other!#REF!+1` → `=#REF!+1`) and the reference after
       a deleted-sheet `#REF!` (`=#REF!A1` → `=#REF!`). The value matches the oracle; documented by item 43's phase.
-- [ ] **49.** **Re-measured 2026-09-16:** the recorded `COUNTIF(B1:B3,#N/A)`/`SUMIF(...)` rows could not be reproduced without their omitted fixture (explicit two-`#N/A` fixtures match 2 and 4). The item stays open for `SUMPRODUCT(A1:A3,INDIRECT("zz"))`: `#VALUE!` here, `#REF!`/`#REF!` on the oracle. *Original record:* Error criteria in the criteria family: `COUNTIF(B1:B3,#N/A)` is 2 here, 1 on the oracle; `SUMIF(…,NA(),…)` is 4 vs 1;
+- [x] **49.** **CLOSED 2026-09-16 by sweep open-items batch C** (`de33652`, `9cfcf7e`, `4aa3767`): SUMPRODUCT checks each argument's slot error before the shape, element errors outrank a shape mismatch, and the lowest-indexed argument's error wins (argument-major, measured PLAIN = CSE). Registered oracle defect: the CSE scalar error-kind order is incoherent across 25 ordered pairs. The open-range shape row moved to item 91. Source: `.superpowers/sdd/sweep-open-items/` (ledger `progress.md`, reviews `review/batch-c-round-1..6.md`, gate `final-gate/batch-c-fable.md`). *Original record:* **Re-measured 2026-09-16:** the recorded `COUNTIF(B1:B3,#N/A)`/`SUMIF(...)` rows could not be reproduced without their omitted fixture (explicit two-`#N/A` fixtures match 2 and 4). The item stays open for `SUMPRODUCT(A1:A3,INDIRECT("zz"))`: `#VALUE!` here, `#REF!`/`#REF!` on the oracle. *Original record:* Error criteria in the criteria family: `COUNTIF(B1:B3,#N/A)` is 2 here, 1 on the oracle; `SUMIF(…,NA(),…)` is 4 vs 1;
       `SUMPRODUCT(A1:A3,INDIRECT("zz"))` is `#VALUE!` vs `#REF!`.
 - [ ] **50.** A NAME on both sides of `:` (`ErrCell:ErrCell`) mis-parses as an open range with a garbage column number.
 
@@ -635,7 +635,7 @@ These were measured on Aspose.Cells 26.7.0 during [sweep 31/35-43](../excel-comp
       *Source:* `review/phase-3-round-4.md`.
 - [x] **57.** **REFUTED 2026-09-15 by the Fable 5.1 final gate** (`.superpowers/sdd/sweep-31-35-43/final-gate/fable.md`, "Verified clean"). A counting-producer harness drew exactly once at all three sites: `SUM(IF(TICK()>0,…))`, `COUNTIF(IF(…))`, `SUM(CHOOSE(TICK(),…))`, `ROWS(INDEX(A1:A3,TICK()*0,1))`, `COUNTIF(OFFSET(A1,TICK()*0,…))`, `ISERROR(IF(TICK()>0,A1,0))`. The real double draw was in XLOOKUP and MATCH; the final-gate fix wave fixed it. *Original record:* A possible volatile double draw at three resolve-then-evaluate sites: `ArrayEvaluation`'s IF-branch resolution, the CHOOSE selected branch in `LookupFunctions`, and `ReferencePosition`'s unresolved-error probe. This is the pattern fixed for `ScalarReferenceValue` in Phase 4; none of the three is measured yet. Verify each with a counting-producer pin.
       *Source:* `reports/phase-4-fix-r2.md`.
-- [ ] **58.** An extreme scalar passed as the NETWORKDAYS holidays argument does not error. `NETWORKDAYS(45362,45363,3000000000)` returns 2 here and `#NUM!`/`#NUM!` on the oracle. It does not throw (the Phase 1 fuzz ran 450 date-function evaluations with 0 exceptions). Check the NETWORKDAYS.INTL and WORKDAY/WORKDAY.INTL holiday twins with the same rule.
+- [x] **58.** **CLOSED 2026-09-16 by sweep open-items batch C** (`28b2244`, `4fe496f`, `4aa3767`, `f86b105`): holiday values that are non-finite, negative or beyond the max serial are `#NUM!`, and Booleans are `#VALUE!`. Holiday text parses through the shared `DateTextParser` date shapes, and falls back to the formula number-text coercion. Registered oracle defect: the WORKDAY holiday-range PLAIN/CSE split. Source: `.superpowers/sdd/sweep-open-items/` (ledger `progress.md`, reviews `review/batch-c-round-1..6.md`, gate `final-gate/batch-c-fable.md`). *Original record:* An extreme scalar passed as the NETWORKDAYS holidays argument does not error. `NETWORKDAYS(45362,45363,3000000000)` returns 2 here and `#NUM!`/`#NUM!` on the oracle. It does not throw (the Phase 1 fuzz ran 450 date-function evaluations with 0 exceptions). Check the NETWORKDAYS.INTL and WORKDAY/WORKDAY.INTL holiday twins with the same rule.
       *Source:* `.superpowers/sdd/sweep-robustness-parser/reports/phase-1.md`.
 - [x] **59.** **CLOSED 2026-09-16 by sweep robustness-parser Phase 5b** (`c31b0cf`, `e9ddbda`, `f5fde75`, `7e1262d`, `fe2c7bc`, `9f252ae`, `5092106`, `b466562`, `2bbda0d`, `aa683fb`; review round 8 Clean).
       - An absent key is distinct from an `=""` key across exact and approximate MATCH/XMATCH/XLOOKUP/VLOOKUP/HLOOKUP/LOOKUP and the criteria family.
@@ -774,8 +774,52 @@ These were measured on Aspose.Cells 26.7.0 during [sweep 31/35-43](../excel-comp
       *Source:* same.
 - [ ] **87.** A union lifted through arithmetic: `SUM((A1:A2,A3:A3)*1)` over `A1:A3 = 1,2,3` is `#VALUE!` here, `#VALUE!` on the oracle's PLAIN and 6 on its CSE.
       *Source:* same.
+- [ ] **88.** Bond day counts on basis 1 (actual/actual). With every other bond count now matching, `COUPDAYS` still differs on five February, day-30 and day-31 endpoint shapes (MySheet/Aspose 184/182, 184/182, 184/181, 182/181, 182/181), and ACCRINT, PRICE and YIELD differ on the same period shapes. The basis-1 simple-security functions and `COUPDAYBS`/`COUPDAYSNC`/coupon dates already agree.
+      - The oracle returns 181 or 182 depending on schedule shape, while the current period lengths are 181-184. A trial shared denominator broke independent oracle tests, so no rule has been derived yet.
+      - Derive the rule from a schedule-shape matrix (frequency × month-end × leap years) before any code.
+      *Source:* `.superpowers/sdd/sweep-open-items/reports/batch-c2-r2.md` (item 88, 234-row matrix at `/private/tmp/claude-501/oi-c2r2/measurements-final.tsv`).
+- [ ] **89.** The ACCRINT accrual rule over multiple coupon periods, and after `first_interest`.
+      - (1) Settlement after `first_interest` is `#NUM!` here, but Aspose computes it and ignores `calc_method`. For example, issue 2022-01-15, first 2022-07-31, settlement 2023-03-31, f=2 gives basis 0 96.444, basis 1 97.423, basis 2 97.778, basis 3 96.438, basis 4 96.854.
+      - (2) Basis 0 multi-period accrual keeps a partial one-day adjustment (`BondMath.cs`, `a -= 1d/coupDays0` when `issue < pcd`). It matches 7 of 11 discriminating fixtures and misses 4 (MySheet/Aspose: 40.222/40.444, 120/119.556, 160.444/160, 279.778/280.222).
+      - Derive one rule that covers every row, then replace the adjustment.
+      *Source:* `.superpowers/sdd/sweep-open-items/reports/batch-c2-r2.md` sections (a) and (b).
+- [ ] **90.** `DATEVALUE`, and the workday holiday slots, with a month-and-year text lacking a day: `DATEVALUE("March 2024")` is `#VALUE!` here and 45352 (the 1st) on the oracle, PLAIN = CSE, and the holiday counterparts behave the same.
+      - The yearless `"12 Mar"` (oracle: current year) is deliberately NOT accepted, because MySheet's invariant parser does not depend on today's date (controller ruling).
+      *Source:* `.superpowers/sdd/sweep-open-items/reports/batch-c-fix-r2.md`.
+- [ ] **91.** SUMPRODUCT judges an open range by its populated extent, not its full-column shape. With `A1:A2 = 1,2` and `B1:B2 = 1,2`, `SUMPRODUCT(A:A,B1:B2)` is 5 here (since before `dd194bb`) and `#VALUE!`/`#VALUE!` on the oracle, whose `A:A` is 1048576 rows. `SumProducts.cs` documents this as an accepted deviation.
+      - Same family as items 85/86 (open-range shape in lifted and broadcast contexts).
+      - Fix with the structural `OpenRangeReference` extents, not a scan. Guard the shapeless defined-name case and `SUMPRODUCT(A:A,B:B)` performance.
+      *Source:* `.superpowers/sdd/sweep-open-items/review/batch-c-round-2.md`. Assigned to batch S.
+- [ ] **92.** Workday start and end date slots do not parse date text: `NETWORKDAYS("2024-03-12",45376)` is `#VALUE!` here and 10/10 on the oracle. The holiday slot parses text since batch C. Route the date slots through the same shared date-text entry point, after measuring WORKDAY/WORKDAY.INTL/NETWORKDAYS.INTL, DATEDIF, EDATE and EOMONTH.
+      *Source:* `.superpowers/sdd/sweep-open-items/final-gate/batch-c-fable.md` (M6).
+- [ ] **93.** Date and time text with an overflowing hour is not normalised: `DATEVALUE("12 Mar 2024 25:00")` is `#VALUE!` here and 45364/45364 on the oracle, and `TIMEVALUE("12 Mar 2024 25:00")` is `#VALUE!` here and 0.0416…/0.0416…. Decide whether `DateTextParser` should normalise the hour without weakening malformed-meridiem rejection (`"10:30 XM"` stays `#VALUE!`).
+      *Source:* `.superpowers/sdd/sweep-open-items/review/batch-c-round-3.md`.
+- [x] **94.** **CLOSED 2026-09-16 by sweep open-items batch C** (`fd81f86`, `e4549c4`, `fc97bc7`, `d6a7ac1`): one internal `ExcelNumberText` single-pass slot scanner, pinned by a 182-row oracle corpus. It serves `CoerceToNumber`, the criteria numeric operand and text cells, SUM direct text, and NPV direct text. It covers ASCII-space trimming, sign, leading `$`/`€`, trailing `€`, accounting parentheses, `%`, measured comma grouping, the effective exponent range, and overflow rejection. `NumberStyles.Any` remains only in the workbook-input `ExpressionParser`. Residual oracle quirks are registered as item 96; date, time and fraction text as item 95. Source: `.superpowers/sdd/sweep-open-items/` (ledger `progress.md`, reviews `review/batch-c-round-1..6.md`, gate `final-gate/batch-c-fable.md`). *Original record:* Formula text-to-number coercion is `double.TryParse` with `NumberStyles.Any` rather than Excel's rule. Measured on Aspose 26.7.0 (PLAIN = CSE):
+      - `="5$"*1` is `#VALUE!` on the oracle but 5 here, since the batch C fix r4 set `CurrencySymbol=$`.
+      - `="€5"*1` is 5 on the oracle and `#VALUE!` here.
+      - `="1,2,3"*1` is `#VALUE!` on the oracle and 123 here.
+      - `="5%"*1` is 0.05 on the oracle and `#VALUE!` here.
+      - `=SUM("$5",1)` is 6 on the oracle and `#VALUE!` here.
+      - `=COUNTIF(A1:A3,"$5")` over 5, `"$5"`, 6 is 2 on the oracle and 1 here.
+      - Correct since fix r4: `"$5"`, `"-$5"`, `"$-5"`, `"($5)"`, `"$ 5"`, `"$1,000.50"`, `DATE("$2024",1,1)`, `ROUND("$2.345",2)`.
+      - Fix: ONE Excel number-text parser (whitespace, sign or parentheses, leading currency, valid thousands grouping, percent, exponent) shared by `ValueCoercion.CoerceToNumber` and the criteria numeric parse.
+      *Source:* `.superpowers/sdd/sweep-open-items/review/batch-c-round-4.md`. Assigned to batch C (fix r5).
+- [ ] **95.** Arithmetic, `VALUE` and SUM direct text do not parse date, time or fraction text: `"1/2"*1` gives 46024, `"1 1/2"*1` 1.5, `"12:00"*1` 0.5 and `"2024-01-01"*1` 45292 on the oracle (PLAIN = CSE), all `#VALUE!` here. `ExcelNumberText` deliberately excludes them; route the coercion's fallback through the shared date/time text parser after measuring the full shape matrix.
+      *Source:* `.superpowers/sdd/sweep-open-items/reports/batch-c-fix-r5.md`.
+- [ ] **96.** Number-text edge quirks of the oracle's parser remain after `ExcelNumberText` (all identical before batch C, low priority, rules unmeasured):
+  - surplus or interleaved closing parentheses: `(5)))` → -5 and `(5))%` → -0.05 on the oracle, `#VALUE!` here;
+  - exponent mantissas with non-3-digit comma groups: `1,00e3` and `12,34e2` → `#VALUE!` on the oracle, numbers here;
+  - the tiny scientific flush threshold: `1.0000001e-308` → 0 on the oracle;
+  - last-digit rounding: `9.999999999999999e307` and a 300-digit integer with `.5`;
+  - the 309/400-digit `#NUM!` distinction, which needs a typed parse result.
+
+  Measure a systematic matrix before any rule.
+  *Source:* `.superpowers/sdd/sweep-open-items/review/batch-c-round-6.md`.
 
 **Registered oracle defects** (MySheet keeps its coherent answer; do not "fix"):
+- SUMPRODUCT scalar-error precedence under CSE: `SUMPRODUCT(1/0,NA())` gives CSE `#N/A` (PLAIN `#DIV/0!`), but when the first scalar is `NA()`, `#REF!`, `NoSuch` or `INDIRECT("zz")`, the first error wins in CSE. That is no coherent error-kind ranking. MySheet keeps first-argument precedence (= PLAIN). Registered 2026-09-16; source `.superpowers/sdd/sweep-open-items/reports/batch-c-fix-r2.md` (25 ordered pairs).
+- `COUPDAYSNC(...,4)` returns negative forward counts on Aspose 26.7.0 (-182, -181, -29, -30) while the other basis-4 coupon functions are positive. MySheet keeps the positive count. Registered 2026-09-16; source `.superpowers/sdd/sweep-open-items/reports/batch-c2-r2.md`.
+- `WORKDAY(45362,1,A1:A2)` with holidays `{45363,3000000000}` is PLAIN `#NUM!` and CSE 45364, while NETWORKDAYS over the same range is `#NUM!` in both modes. MySheet applies the shared holiday validation (`#NUM!`) to all four workday functions. Registered 2026-09-16; source `.superpowers/sdd/sweep-open-items/reports/batch-c2.md`.
 - Items 25, 26, 30 and 78 (closed 2026-09-16; evidence in `.superpowers/sdd/sweep-open-items/reports/phase-0-classification.md`):
   - **25:** rectangle-versus-row broadcast zero-fills only in one operand order.
   - **26:** CSE `INDEX` over a lifted composite contradicts its own `ISERR`/`ISNA` twins.

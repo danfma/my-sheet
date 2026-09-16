@@ -70,21 +70,22 @@ Status: **Complete** (2026-09-16)
 - The "Implementation items 1-12" checklist is marked historical.
 
 ## Phase 1: Batch C — criteria, coercion and dates (items 28, 29, 49, 16, 17, 18, 58)
-Status: Not started
+Status: Complete
 
-- [ ] C1 criteria and coercion:
+- [x] C1 criteria and coercion:
   - 28: `COUNTIF` counts the text `"TRUE"` as TRUE;
   - 29: eight boolean flag slots reject the text `TRUE`/`FALSE`;
   - 49: error criteria in the criteria family.
-- [ ] C2 dates:
+- [x] C2 dates:
   - 16: `BondMath.Diff360Us` start-of-February rule;
   - 17: `YEARFRAC` basis 1 on ordinary spans;
   - 18: a malformed `WORKDAY.INTL`/`NETWORKDAYS.INTL` weekend mask gives `#NUM!`;
   - 58: an extreme scalar in `NETWORKDAYS` holidays.
-- [ ] Brief with the full matrix from Phase 0. Implement on sol, review on sol, fix rounds to Clean.
-- [ ] Batch gates: csharpier, Release build 0/0, both suites, union count, attribution 0, divergence probe.
-- [ ] Claude Fable 5.1 gate over the batch range; fix wave and closure.
-- [ ] Fetch, rebase onto `origin/main` if needed, local ff-merge into `main`, gates on `main`, a docs commit (sweep CLOSED-BY, registrations, lessons) with no AI reference, notify the user.
+  - Added during the batch: 94, the Excel text-to-number coercion parser (review r4).
+- [x] Brief with the full matrix from Phase 0. Implement on sol, review on sol, fix rounds to Clean.
+- [x] Batch gates: csharpier, Release build 0/0, both suites, union count, attribution 0, divergence probe.
+- [x] Claude Fable 5.1 gate over the batch range; fix wave and closure.
+- [x] Fetch, rebase onto `origin/main` if needed, local ff-merge into `main`, gates on `main`, a docs commit (sweep CLOSED-BY, registrations, lessons) with no AI reference, notify the user.
 
 ### Verification Plan
 - On `main`: `dotnet run --project tests/Danfma.MySheet.Tests/Danfma.MySheet.Tests.csproj -c Release` reports `failed: 0`, and the same for `Danfma.MySheet.Excel.Tests`.
@@ -92,7 +93,51 @@ Status: Not started
 - `git log <batch-base>..main --format=%B | grep -ciE 'claude|anthropic|co-authored-by|generated with|opencode'` = 0.
 
 ### Phase Summary
-_(write when phase completes)_
+Completed 2026-09-16. `main` was fast-forwarded locally from `fdc6e0e` to `d6a7ac1` (16 commits, not pushed).
+
+**Closed items** (see the sweep file's CLOSED lines for rules and hashes):
+- **28** (Boolean criteria and wildcard/Boolean mismatch): `a90c321`, `240ec38`, `4aa3767`.
+- **29** (text flags in nine slots): `89befd0`.
+- **49** (SUMPRODUCT slot and element errors, argument-major precedence): `de33652`, `9cfcf7e`, `4aa3767`.
+- **16** (`Diff360Us`): `9b6c5ca`, `dd194bb`.
+- **17** (YEARFRAC basis 1): `44cfdd4`, `dd194bb`, `4aa3767`.
+- **18** (weekend masks): `28b2244`, `4aa3767`.
+- **58** (holiday validation and text): `28b2244`, `4fe496f`, `4aa3767`, `f86b105`.
+- **94** (added during the batch; one measured `ExcelNumberText` parser with a 182-row oracle corpus): `fd81f86`, `e4549c4`, `fc97bc7`, `d6a7ac1`.
+  - It is shared by arithmetic/VALUE coercion, the criteria numeric operand and text cells, SUM direct text, and NPV.
+  - Numeric criteria now follow the measured per-operator rule: equality converts numeric text cells, `<>` includes every text cell, and ordered operators never match text.
+
+**Registered during the batch:**
+- 88: basis-1 bond counts.
+- 89: ACCRINT multi-period and after `first_interest`.
+- 90: month-year date text.
+- 91: SUMPRODUCT open-range shape, batch S.
+- 92: workday start/end date text.
+- 93: hour-25 normalisation.
+- 95: date, time and fraction text in arithmetic.
+- 96: residual oracle number-text quirks.
+
+**Oracle defects:**
+- `COUPDAYSNC` basis 4 negative;
+- the WORKDAY holiday-range PLAIN/CSE split;
+- the SUMPRODUCT CSE scalar error-kind order.
+
+**Process.**
+- Implementation ran in C1 and C2 (plus round 2), followed by closure reviews r1-r6, the Claude Fable 5.1 gate, the fix wave, and fix rounds r2 and r4-r7, all serialised on sol.
+- Each review round found real defects confirmed on the oracle.
+- The batch closed by controller ruling once the remaining rows were pre-existing, pathological parser quirks (item 96).
+- Ledger: `.superpowers/sdd/sweep-open-items/progress.md`. Lessons: `tasks/lessons.md` (2026-09-16 batch C).
+
+**Gates on `main` @ `d6a7ac1`:**
+- csharpier 422 clean;
+- Release build 0 warnings / 0 errors;
+- core 4243/0 and Excel 138/0;
+- unions 329;
+- attribution 0.
+
+The divergence probe (`--mysheet-only`, 141 rows) is identical to v3.22.0.
+
+**Known cost:** `COUNTIF(A:A,5)` over 100,000 mixed rows is +10.4% time (equality now parses text cells), with allocation unchanged.
 
 ## Phase 2: Batch L — lookup family (items 15, 24, 44, 55, 56, 64, 65, 69, 74-77, 79-84)
 Status: Not started
@@ -163,6 +208,7 @@ Status: Not started
   - 85: `SUM(A:A*E1:E3)`, CSE `#N/A`;
   - 86: `ROWS(A:A*1)` = 1048576;
   - 87: `SUM((A1:A2,A3:A3)*1)`, CSE 6.
+  - 91: `SUMPRODUCT(A:A,B1:B2)`, where the open range is judged by populated count; oracle `#VALUE!`.
 - [ ] S2 parser and writer:
   - 48: `#REF!` write-back keeps its sheet qualifier;
   - 50: `Name:Name` range parsing.

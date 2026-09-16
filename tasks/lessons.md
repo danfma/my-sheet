@@ -436,3 +436,16 @@ Padrões aprendidos com correções e descobertas, para não repetir erros.
   - **Rule:** run `dotnet build-server shutdown` between dispatches.
   - **Rule:** keep watchdogs short-windowed and renew them.
   - **Rule:** after any kill, first check the session's parts and `GET /permission`. Serve sessions keep running and only need their permission prompts answered.
+
+## 2026-09-16 — Sweep open-items, batch C (criteria, coercion, dates, number text)
+
+- **Controller self-error: a review brief asserted an unmeasured expected value.** The batch C closure brief said `SUMPRODUCT(A:A,B1:B2)` "must stay `#VALUE!`". MySheet was already 5 at base, and the reviewer flagged it as blocking because the brief demanded it.
+  - **Rule:** an attack row in a brief states only the formula and fixture, never an expected value, unless the controller measured it first.
+- **A marker heuristic stood in for a measured rule.** Fix r5 converted criteria TEXT cells to numbers only when they contained `$` or `€`, a rule fitted to one review row. The independent review measured operator × cell kind: equality converts numeric text, `<>` includes every text cell, and ordered operators never match text. The heuristic had regressed `">4"` and `"<>5"`.
+  - **Rule:** a brief that changes a consumer's behaviour demands the discriminating matrix (every operator × every cell kind, plus refs and sibling functions) before any code.
+  - **Rule:** the brief also says what happens when the matrix does not reduce to a simple rule: keep base behaviour and register the gap. Rules keyed on incidental characters are overfits.
+- **A later round silently broke rows measured earlier.** Fix r6 re-derived the grouping rule from its own matrix, contradicting rows measured in r5 (`12,345,67`, `10,000,00`). Its repeated strip blocks also re-admitted `5%%`. The report said Clean; the controller caught it by compiling the parser standalone against the known rows.
+  - **Rule:** for grammar or parser work, every oracle row measured in any round lives in ONE data-driven corpus test, and later rounds only add rows.
+  - **Rule:** before a closure review, the controller replays all earlier measured rows against the new code.
+- **Know when an attack surface is infinite.** Each review of the number-text parser found new Aspose parser quirks (surplus `)`, grouped exponent mantissas, flush thresholds). Once every realistic form and every consumer matched and nothing had regressed, the standing stop rule applied: pre-existing pathological rows are registered as one item (96), not chased round after round.
+  - **Rule:** a review brief's "grammar scope blocks" clause must not override the stop rule for pre-existing rows.
