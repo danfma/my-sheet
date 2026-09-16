@@ -69,13 +69,15 @@ public sealed partial record SumProduct(Expression[] Arguments) : Function
         }
 
         var total = 0.0;
+        var bestArgument = ranges.Length;
+        Error? bestError = null;
 
         for (var i = 0; i < longest; i++)
         {
             var product = 1.0;
 
-            // Position-major, then array-major: the first cell error in that order wins, matching the old
-            // scan order bit for bit.
+            // Excel's precedence is argument-major: the lowest-indexed argument containing an error wins,
+            // and this position-major pass encounters that argument's lowest-position error first.
             for (var a = 0; a < ranges.Length; a++)
             {
                 if (i >= ranges[a].Count)
@@ -87,7 +89,18 @@ public sealed partial record SumProduct(Expression[] Arguments) : Function
 
                 if (cell.TryGetError(out var cellError))
                 {
-                    return ComputedValue.Error(cellError);
+                    if (a < bestArgument)
+                    {
+                        bestArgument = a;
+                        bestError = cellError;
+
+                        if (a == 0)
+                        {
+                            return ComputedValue.Error(cellError);
+                        }
+                    }
+
+                    continue;
                 }
 
                 // Documented rule: array entries that are not numeric are treated as zero.
@@ -98,6 +111,11 @@ public sealed partial record SumProduct(Expression[] Arguments) : Function
             {
                 total += product;
             }
+        }
+
+        if (bestError is { } error)
+        {
+            return ComputedValue.Error(error);
         }
 
         return shapeMismatch ? ComputedValue.Error(Error.Value) : ComputedValue.Number(total);

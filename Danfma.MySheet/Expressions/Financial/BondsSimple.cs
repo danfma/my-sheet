@@ -46,11 +46,9 @@ public sealed partial record AccrInt(Expression[] Arguments) : Function
             return ComputedValue.Error(e6);
         }
 
-        var calcMethod = true;
         if (
             Arguments.Length > 7
-            && Arguments[7].Evaluate(context).CoerceToBoolAllowingTextWords(out calcMethod)
-                is { } e7
+            && Arguments[7].Evaluate(context).CoerceToBoolAllowingTextWords(out _) is { } e7
         )
         {
             return ComputedValue.Error(e7);
@@ -62,16 +60,7 @@ public sealed partial record AccrInt(Expression[] Arguments) : Function
         }
 
         return FinancialArguments.Result(
-            BondMath.AccrInt(
-                issue,
-                firstInterest,
-                settlement,
-                rate,
-                par,
-                frequency,
-                basis,
-                calcMethod ? 1 : 0
-            )
+            BondMath.AccrInt(issue, firstInterest, settlement, rate, par, frequency, basis)
         );
     }
 }

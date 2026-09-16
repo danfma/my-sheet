@@ -169,6 +169,11 @@ internal sealed class Criteria
             };
         }
 
+        if (cellValue.Kind == ComputedValueKind.Boolean)
+        {
+            return _op == Op.NotEqual;
+        }
+
         var text = CellText(cellValue);
 
         try
@@ -200,11 +205,6 @@ internal sealed class Criteria
         if (value.TryGetNumber(out var d))
         {
             return d.ToString(CultureInfo.InvariantCulture);
-        }
-
-        if (value.TryGetBoolean(out var b))
-        {
-            return b ? "TRUE" : "FALSE";
         }
 
         return string.Empty;

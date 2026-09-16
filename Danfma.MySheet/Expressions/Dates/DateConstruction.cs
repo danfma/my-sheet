@@ -85,17 +85,10 @@ public sealed partial record DateValue(Expression[] Arguments) : Function
             return ComputedValue.Error(error);
         }
 
-        if (DateTextParser.TryParsePhantomFeb29(text))
-        {
-            return ComputedValue.Number(DateSerial.PhantomFeb29Serial);
-        }
-
-        if (!DateTextParser.TryParseDate(text, out var date))
+        if (!DateTextParser.TryParseSerial(text, out var serial))
         {
             return ComputedValue.Error(Error.Value);
         }
-
-        var serial = Math.Floor(DateSerial.FromDateTime(date));
 
         return serial < 1d ? ComputedValue.Error(Error.Value) : ComputedValue.Number(serial);
     }

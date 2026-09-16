@@ -116,6 +116,48 @@ public class MathAggregateTests
     }
 
     [Test]
+    [Arguments("=SUMPRODUCT(A1:A2,B1:B2)", "equal", "#N/A")]
+    [Arguments("=SUMPRODUCT(B1:B2,A1:A2)", "equal", "#DIV/0!")]
+    [Arguments("=SUMPRODUCT({1,#N/A},{#DIV/0!,1})", "none", "#N/A")]
+    [Arguments("=SUMPRODUCT(A1:A3,B1:B2)", "head", "#N/A")]
+    [Arguments("=SUMPRODUCT(A1:A3,C1:C4,B1:B2)", "middle", "#DIV/0!")]
+    [Arguments("=SUMPRODUCT(A1:A3,B1:B2,C1:C4)", "middle", "#N/A")]
+    [Arguments("=SUMPRODUCT(A1:A2,B1:B3)", "tail", "#N/A")]
+    public async Task SumProduct_ElementErrorsUseArgumentMajorPrecedence(
+        string formula,
+        string fixture,
+        string expected
+    )
+    {
+        // Aspose.Cells 26.7.0 PLAIN/CSE: the lowest-indexed argument's lowest-position error wins.
+        // MySheet previously scanned positions first, producing #DIV/0! instead of #N/A in the first,
+        // fourth and sixth rows; the tail row was unpinned and proves the longest range is scanned.
+        (string, object)[] cells = fixture switch
+        {
+            "equal" => [("A1", 1), ("A2", "=NA()"), ("B1", "=1/0"), ("B2", 1)],
+            "head" => [("A1", 1), ("A2", 2), ("A3", "=NA()"), ("B1", "=1/0"), ("B2", 2)],
+            "middle" =>
+            [
+                ("A1", 1),
+                ("A2", 2),
+                ("A3", 3),
+                ("B1", 1),
+                ("B2", "=NA()"),
+                ("C1", 1),
+                ("C2", 2),
+                ("C3", 3),
+                ("C4", "=1/0"),
+            ],
+            "tail" => [("A1", 1), ("A2", 2), ("B1", 1), ("B2", 2), ("B3", "=NA()")],
+            _ => [],
+        };
+
+        var actual = Calc(formula, cells);
+        var display = actual is ErrorValue error ? error.ErrorCode : actual?.ToString();
+        await Assert.That(display).IsEqualTo(expected);
+    }
+
+    [Test]
     [Arguments("=SUMPRODUCT(A1:A3,B1:B2/0)", "#DIV/0!")]
     [Arguments("=SUMPRODUCT(B1:B2/0,A1:A3)", "#DIV/0!")]
     [Arguments("=SUMPRODUCT(A1:A3,{1,#N/A})", "#N/A")]

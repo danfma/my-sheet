@@ -13,9 +13,7 @@ internal static class DateTextParser
     private const DateTimeStyles Styles =
         DateTimeStyles.AllowWhiteSpaces | DateTimeStyles.NoCurrentDateDefault;
 
-    // Date formats (ISO with '-' or '/', US M/d/yyyy, and day-month-name forms), plus a few date+time
-    // combinations so a string carrying a time still yields its date. Month names parse case-insensitively.
-    private static readonly string[] DateFormats =
+    private static readonly string[] DateShapes =
     [
         "yyyy-MM-dd",
         "yyyy/MM/dd",
@@ -25,37 +23,21 @@ internal static class DateTextParser
         "d-MMM-yy",
         "d MMM yyyy",
         "d MMMM yyyy",
+        "d MMM yy",
+        "d-MMMM-yyyy",
         "MMM d, yyyy",
         "MMMM d, yyyy",
-        "M/d/yyyy h:mm tt",
-        "M/d/yyyy H:mm",
-        "yyyy-MM-dd H:mm",
-        "yyyy-MM-dd h:mm tt",
-        "d-MMM-yyyy h:mm tt",
-        "d-MMM-yyyy H:mm",
-        "d MMM yyyy H:mm",
     ];
 
-    // Time formats: 24-hour HH:mm(:ss) and 12-hour h:mm(:ss) AM/PM, standalone or preceded by a date (whose
-    // day part is then discarded, matching Excel: TIMEVALUE keeps only the time fraction).
-    private static readonly string[] TimeFormats =
-    [
-        "H:mm",
-        "H:mm:ss",
-        "h:mm tt",
-        "h:mm:ss tt",
-        "M/d/yyyy h:mm tt",
-        "M/d/yyyy h:mm:ss tt",
-        "M/d/yyyy H:mm",
-        "M/d/yyyy H:mm:ss",
-        "yyyy-MM-dd H:mm",
-        "yyyy-MM-dd H:mm:ss",
-        "yyyy-MM-dd h:mm tt",
-        "d-MMM-yyyy h:mm tt",
-        "d-MMM-yyyy h:mm:ss tt",
-        "d-MMM-yyyy H:mm",
-        "d-MMM-yyyy H:mm:ss",
-    ];
+    private static readonly string[] TimeShapes = ["H:mm", "H:mm:ss", "h:mm tt", "h:mm:ss tt"];
+
+    // Date shapes are shared by DATEVALUE, TIMEVALUE and holiday parsing. Month names parse
+    // case-insensitively; each date shape accepts no time, 24-hour time, or 12-hour time.
+    private static readonly string[] DateFormats = BuildDateFormats();
+
+    // TIMEVALUE also accepts every shared date shape, discarding its date and keeping midnight when no time
+    // is present.
+    private static readonly string[] TimeFormats = [.. TimeShapes, .. DateFormats];
 
     // A REAL leap year, four digits wide like 1900, so substituting it leaves every format's field widths
     // untouched.
@@ -69,6 +51,23 @@ internal static class DateTextParser
             Styles,
             out date
         );
+
+    public static bool TryParseSerial(string text, out double serial)
+    {
+        if (TryParsePhantomFeb29(text))
+        {
+            serial = DateSerial.PhantomFeb29Serial;
+            return true;
+        }
+
+        if (TryParseDate(text, out var date))
+        {
+            serial = Math.Floor(DateSerial.FromDateTime(date));
+            return true;
+        }
+
+        return double.TryParse(text, NumberStyles.Any, CultureInfo.InvariantCulture, out serial);
+    }
 
     /// <summary>
     /// Whether the text spells Excel's phantom 1900-02-29 (the caller answers
@@ -116,6 +115,12 @@ internal static class DateTextParser
         fraction = 0d;
         return false;
     }
+
+    private static string[] BuildDateFormats() =>
+        [
+            .. DateShapes,
+            .. DateShapes.SelectMany(date => TimeShapes.Select(time => $"{date} {time}")),
+        ];
 
     // February 1900 has 29 days in Excel and 28 in every calendar .NET knows, so TryParseExact rejects the
     // phantom day whatever the spelling. Swapping the year for a real leap year lets the SAME format tables

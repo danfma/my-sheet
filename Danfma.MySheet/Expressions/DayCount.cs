@@ -126,18 +126,12 @@ internal static class DayCount
     }
 
     /// <summary>
-    /// The calendar year a serial belongs to for the basis-1 denominator. Deliberately the MAPPED year, not
-    /// the day-zero rule's 1900: measured <c>YEARFRAC(0,1500,1)</c> = 1500/365.1667 averages the years
-    /// <b>1899</b>..1904, while <c>YEARFRAC(1,1500,1)</c> = 1499/365.2 averages 1900..1904.
-    /// </summary>
-    private static int YearOf(double serial) => DateSerial.ToDateTimeUnchecked(serial).Year;
-
-    /// <summary>
     /// Basis-1 rule measured on Aspose.Cells 26.7.0. Within one calendar year, use that year's length. For
     /// an exact serial-year anniversary, return 1. For other crossing-year spans of at most one year, use
     /// 366 only when February 29 is in the
     /// half-open interval (start, end]; otherwise use 365. Longer spans use the average length of every
-    /// touched year. Examples: 2024-01-01..2025-01-01 = 1; 2023-03-01..2024-02-28 = 364/365;
+    /// touched year. Denominator years are the mapped calendar years: serial 0 belongs to 1899, not the
+    /// day-zero display's 1900. Examples: 2024-01-01..2025-01-01 = 1; 2023-03-01..2024-02-28 = 364/365;
     /// 2023-03-01..2024-02-29 = 365/366; 2023-01-01..2025-01-01 uses (365+366+365)/3.
     /// </summary>
     private static double ActualActualFraction(double startSerial, double endSerial)
@@ -146,9 +140,14 @@ internal static class DayCount
         var start = DateSerial.ToDateTimeUnchecked(startSerial);
         var end = DateSerial.ToDateTimeUnchecked(endSerial);
 
-        // This is deliberately based on serial distance: serial 0 maps to 1899-12-31 but its Excel
-        // anniversary is serial 366 because the 1900 calendar includes the phantom leap day.
-        if (days is 365d or 366d && start.Month == end.Month && start.Day == end.Day)
+        // Only the phantom-1900 range needs a serial-distance anniversary override: serial 0 maps to
+        // 1899-12-31 but its Excel anniversary is serial 366 because 1900 includes the phantom leap day.
+        if (
+            startSerial <= DateSerial.PhantomFeb29Serial
+            && days is 365d or 366d
+            && start.Month == end.Month
+            && start.Day == end.Day
+        )
         {
             return 1d;
         }
@@ -197,11 +196,6 @@ internal static class DayCount
     /// </summary>
     private static double AverageYearLength(int startYear, int endYear)
     {
-        if (startYear == endYear)
-        {
-            return DateTime.IsLeapYear(startYear) ? 366d : 365d;
-        }
-
         var total = 0;
 
         for (var year = startYear; year <= endYear; year++)

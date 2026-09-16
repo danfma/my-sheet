@@ -97,6 +97,10 @@ public class DateConstructionTests
     [Arguments("12 Mar 2024")]
     [Arguments("12 March 2024")]
     [Arguments("12 Mar 2024 10:00")]
+    [Arguments("12 Mar 2024 10:30 AM")]
+    [Arguments("12 March 2024 10:30")]
+    [Arguments("12 Mar 24")]
+    [Arguments("12-March-2024")]
     public async Task DateValue_ParsesDayMonthNameFormats(string text)
     {
         // Aspose.Cells 26.7.0 PLAIN/CSE returns 45363; MySheet previously returned #VALUE!.
@@ -119,6 +123,28 @@ public class DateConstructionTests
             .That(Num(Calc("=TIMEVALUE(\"22-Aug-2011 6:35 AM\")")))
             .IsEqualTo(23700d / 86400d)
             .Within(Tolerance);
+    }
+
+    [Test]
+    [Arguments("12 Mar 2024 10:30")]
+    [Arguments("12 Mar 2024 10:30 AM")]
+    [Arguments("12 March 2024 10:30")]
+    public async Task TimeValue_UsesTheSharedDateShapes(string text)
+    {
+        // Aspose.Cells 26.7.0 PLAIN/CSE returns 0.4375; MySheet previously returned #VALUE!.
+        await Assert
+            .That(Num(Calc($"=TIMEVALUE(\"{text}\")")))
+            .IsEqualTo(0.4375d)
+            .Within(Tolerance);
+    }
+
+    [Test]
+    [Arguments("12 Mar 24")]
+    [Arguments("12-March-2024")]
+    public async Task TimeValue_DateOnlySharedShapesReturnMidnight(string text)
+    {
+        // Aspose.Cells 26.7.0 PLAIN/CSE returns midnight (0); MySheet previously returned #VALUE!.
+        await Assert.That(Num(Calc($"=TIMEVALUE(\"{text}\")"))).IsEqualTo(0d).Within(Tolerance);
     }
 
     [Test]

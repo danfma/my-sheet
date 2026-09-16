@@ -441,8 +441,7 @@ internal static class BondMath
         double rate,
         double par,
         double freq,
-        int basis,
-        int calcMethod
+        int basis
     )
     {
         var numMonths = Freq2Months(freq);
@@ -497,7 +496,7 @@ internal static class BondMath
             days / coupDays0
         );
         // Aspose excludes the issue day once accrual crosses a complete coupon boundary. The adjustment is
-        // one basis-0 day divided by the coupon denominator; calc_method does not alter the measured result.
+        // one basis-0 day divided by the coupon denominator.
         if (basis == 0 && issue < pcd)
         {
             a -= 1d / coupDays0;

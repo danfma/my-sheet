@@ -87,6 +87,17 @@ public class BooleanTextCoercionTests
     [Arguments("COUNTIF", "\"=TRUE\"", "0", false)]
     [Arguments("COUNTIF", "\"<>TRUE\"", "1", false)]
     [Arguments("COUNTIF", "\">FALSE\"", "1", true)]
+    [Arguments("COUNTIF", "\"TRU?\"", "0", true)]
+    [Arguments("COUNTIF", "\"T*\"", "0", true)]
+    [Arguments("COUNTIF", "\"<>T*\"", "1", true)]
+    [Arguments("COUNTIF", "\"*\"", "0", true)]
+    [Arguments("COUNTIF", "\"<>*\"", "1", true)]
+    [Arguments("SUMIF", "\"TRU?\"", "0", true)]
+    [Arguments("SUMIF", "\"T*\"", "0", true)]
+    [Arguments("SUMIF", "\"<>T*\"", "10", true)]
+    [Arguments("COUNTIFS", "\"TRU?\"", "0", true)]
+    [Arguments("COUNTIFS", "\"T*\"", "0", true)]
+    [Arguments("COUNTIFS", "\"<>T*\"", "1", true)]
     public async Task CriteriaFamily_DoesNotCrossMatchBooleanAndText(
         string function,
         string criterion,
@@ -95,7 +106,8 @@ public class BooleanTextCoercionTests
     )
     {
         // Aspose.Cells 26.7.0, PLAIN/CSE: text "TRUE" against Boolean/equality criteria is 0 (was 1),
-        // while <>TRUE is 1 (was 0). >FALSE over Boolean TRUE is 1 (was 0), proving ordering stays typed.
+        // while <>TRUE is 1 (was 0). Wildcard text likewise never renders a Boolean as text: TRU?/T*/"
+        // match 0 and their <> forms match 1 (previously inverted). >FALSE remains a typed comparison.
         var formula = function switch
         {
             "COUNTIF" => $"=COUNTIF(A1,{criterion})",

@@ -102,9 +102,14 @@ public class DateWorkdayTests
     [Test]
     public async Task WorkdayIntl_ZeroDaysPrecedesWeekendValidation()
     {
-        // Aspose.Cells 26.7.0 PLAIN/CSE returns the start before validating any weekend representation.
+        // Aspose.Cells 26.7.0 PLAIN/CSE returns the start before validating any weekend or holiday.
         await Assert.That(Num(Calc("=WORKDAY.INTL(45366,0,\"00X0011\")"))).IsEqualTo(45366d);
         await Assert.That(Num(Calc("=WORKDAY.INTL(45366,0,0)"))).IsEqualTo(45366d);
+        await Assert.That(Num(Calc("=WORKDAY.INTL(45366,0,1,NoSuch)"))).IsEqualTo(45366d);
+
+        // WORKDAY has no early shortcut before holiday validation: the same invalid holiday is still read.
+        await Assert.That(Calc("=WORKDAY(45366,0,NoSuch)")).IsEqualTo(ErrorValue.Name);
+        await Assert.That(Calc("=WORKDAY(45366,0,\"bad\")")).IsEqualTo(ErrorValue.NotValue);
     }
 
     [Test]
@@ -166,6 +171,17 @@ public class DateWorkdayTests
         };
 
         await Assert.That(Num(Calc(formula))).IsEqualTo(expected);
+    }
+
+    [Test]
+    public async Task WorkdayFamily_ParsesNumericAndPhantomHolidayText()
+    {
+        // Aspose.Cells 26.7.0 PLAIN/CSE: numeric text remains a serial (MySheet regressed 10/45370 ->
+        // #VALUE!), and the phantom date is serial 60 (MySheet previously returned #VALUE! instead of 11).
+        await Assert.That(Num(Calc("=NETWORKDAYS(45362,45376,\"45363\")"))).IsEqualTo(10d);
+        await Assert.That(Num(Calc("=WORKDAY(45362,5,\"45363\")"))).IsEqualTo(45370d);
+        await Assert.That(Num(Calc("=NETWORKDAYS(45362,45376,\"1900-02-29\")"))).IsEqualTo(11d);
+        await Assert.That(Num(Calc("=NETWORKDAYS(45362,45376,\"12 Mar 24\")"))).IsEqualTo(10d);
     }
 
     [Test]

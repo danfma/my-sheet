@@ -111,12 +111,10 @@ internal static class WorkdayMath
 
             if (value.TryGetText(out var text))
             {
-                if (!DateTextParser.TryParseDate(text, out var date))
+                if (!DateTextParser.TryParseSerial(text, out serial))
                 {
                     return Error.Value;
                 }
-
-                serial = DateSerial.FromDateTime(date);
             }
             else if (value.Kind == ComputedValueKind.Boolean)
             {
@@ -403,9 +401,10 @@ public sealed partial record Workday(Expression[] Arguments) : Function
 
         if (days == 0)
         {
-            // Zero days never moves, so it answers the start even when every day is a weekend. Measured on
+            // Zero days never moves, so it answers the start even when every day is a weekend. This shortcut
+            // is also reached by WORKDAY, after that function has validated its holidays. Measured on
             // Aspose.Cells 26.6.0 (2026-09-09, PLAIN): WORKDAY.INTL(45366,0,"1111111") = 45366 and
-            // WORKDAY.INTL(1,0,"1111111") = 1 — the all-weekend guard below must NOT run first.
+            // WORKDAY.INTL(1,0,"1111111") = 1; the all-weekend guard below must NOT run first.
             return ComputedValue.Number(serial);
         }
 
