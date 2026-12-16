@@ -69,25 +69,104 @@ public readonly struct EvaluationContext
     // reused by every reader that reaches it during ONE evaluation, and a SharedFormulaSlave's anchored
     // master tree is likewise one shared node per formula group, not duplicated per slave.
     //
-    // Scope is exactly what WithCell already establishes for _names: created FRESH per top-level cell
-    // evaluation (Workbook.EvaluateCell's constructor call, and WithCell's own reset — a formula's local
-    // state, including this cache, does not leak into a cell it references) and threaded BY REFERENCE
-    // through every WithName/WithDelta derivation of THAT SAME evaluation, so ArrayBindings.Shape's probe
-    // pass and ArrayBindings.Capture's later build pass — both reached from the SAME top-level Evaluate call
-    // — see the identical cache instance. Allocated eagerly (a small, field-less-until-used wrapper, not a
-    // Dictionary) rather than lazily: a struct copy of a null reference can never become non-null in a
-    // SIBLING copy, so a cache created on first use inside ArrayBindings.Shape would be invisible to the
-    // later, separately-constructed ArrayBindings.Capture call — the exact bug this class exists to close.
+    // Scope is exactly what WithCell already establishes for _names: one cache per top-level cell
+    // evaluation (rented from a thread-local pool in Workbook.EvaluateCell and reset/returned in finally;
+    // WithCell and the public constructor still allocate an unpooled cache, since direct callers have no
+    // try/finally return boundary — a formula's local state, including this cache, never leaks into a cell
+    // it references) and threaded BY REFERENCE through every WithName/WithDelta derivation of THAT SAME
+    // evaluation, so ArrayBindings.Shape's probe pass and ArrayBindings.Capture's later build pass — both
+    // reached from the SAME top-level Evaluate call — see the identical cache instance. Passed eagerly
+    // rather than created lazily on first use: a struct copy of a null reference can never become non-null
+    // in a SIBLING copy, so a cache created on first use inside ArrayBindings.Shape would be invisible to
+    // the later, separately-constructed ArrayBindings.Capture call — the exact bug this class exists to
+    // close. Pooling per nesting level keeps scalar and single-IF cells allocation-free while keeping the
+    // exact per-cell semantics (no cross-cell leakage, no cross-thread sharing).
     private readonly ConditionCache _conditions;
 
     /// <summary>See the remarks on <see cref="EvaluationContext"/>'s <c>_conditions</c> field.</summary>
-    private sealed class ConditionCache
+    internal sealed class ConditionCache
     {
+        // One cache per active nesting level on this thread. Caps prevent a deep dependency spike or a
+        // huge one-off formula from pinning unbounded memory on ThreadPool threads.
+        internal const int MaxIdleCount = 64;
+        internal const int MaxRetainedDictionaryCapacity = 37;
+
+        [ThreadStatic]
+        private static Stack<ConditionCache>? _idle;
+
+        private Expression? _singleCondition;
+        private ComputedValue _singleValue;
         private Dictionary<Expression, ComputedValue>? _values;
         private Dictionary<Expression, object>? _nodeMemos;
 
+        internal static int IdleCountForTesting => _idle?.Count ?? 0;
+
+        internal static ConditionCache? PeekIdleForTesting() =>
+            _idle is { Count: > 0 } idle ? idle.Peek() : null;
+
+        internal bool HasConditionDictionaryForTesting => _values is not null;
+
+        internal bool HasNodeMemoDictionaryForTesting => _nodeMemos is not null;
+
+        public static ConditionCache Rent()
+        {
+            var idle = _idle ??= new Stack<ConditionCache>();
+            return idle.TryPop(out var cached) ? cached : new ConditionCache();
+        }
+
+        public static void Return(ConditionCache cache)
+        {
+            var idle = _idle;
+            if (idle is null || idle.Count >= MaxIdleCount)
+            {
+                return;
+            }
+
+            cache.Reset();
+            idle.Push(cache);
+        }
+
+        private void Reset()
+        {
+            if (_singleCondition is not null)
+            {
+                _singleCondition = null;
+                _singleValue = default;
+            }
+
+            if (_values is not null)
+            {
+                if (_values.Capacity > MaxRetainedDictionaryCapacity)
+                {
+                    _values = null;
+                }
+                else if (_values.Count > 0)
+                {
+                    _values.Clear();
+                }
+            }
+
+            if (_nodeMemos is not null)
+            {
+                if (_nodeMemos.Capacity > MaxRetainedDictionaryCapacity)
+                {
+                    _nodeMemos = null;
+                }
+                else if (_nodeMemos.Count > 0)
+                {
+                    _nodeMemos.Clear();
+                }
+            }
+        }
+
         public bool TryGet(Expression condition, out ComputedValue value)
         {
+            if (_singleCondition is not null && ReferenceEquals(_singleCondition, condition))
+            {
+                value = _singleValue;
+                return true;
+            }
+
             if (_values is not null && _values.TryGetValue(condition, out var cached))
             {
                 value = cached;
@@ -98,12 +177,21 @@ public readonly struct EvaluationContext
             return false;
         }
 
-        public void Set(Expression condition, ComputedValue value) =>
+        public void Set(Expression condition, ComputedValue value)
+        {
+            if (_singleCondition is null || ReferenceEquals(_singleCondition, condition))
+            {
+                _singleCondition = condition;
+                _singleValue = value;
+                return;
+            }
+
             (
                 _values ??= new Dictionary<Expression, ComputedValue>(
                     ReferenceEqualityComparer.Instance
                 )
             )[condition] = value;
+        }
 
         public bool TryGetNodeMemo<T>(Expression node, out T value)
             where T : class
@@ -181,6 +269,23 @@ public readonly struct EvaluationContext
         XMatchRouteDiagnostics routeDiagnostics
     )
         : this(workbook, sheetName, null, null, 0, 0, null, routeDiagnostics) { }
+
+    internal EvaluationContext(
+        Workbook workbook,
+        string sheetName,
+        string cellId,
+        ConditionCache conditions
+    )
+        : this(
+            workbook,
+            sheetName,
+            cellId,
+            names: null,
+            deltaRow: 0,
+            deltaColumn: 0,
+            conditions: conditions,
+            routeDiagnostics: null
+        ) { }
 
     public EvaluationContext(Workbook workbook, string? sheetName = null, string? cellId = null)
         : this(
