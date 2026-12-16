@@ -364,61 +364,79 @@ public sealed partial class Workbook
     // or through the overflow path.
     private ComputedValue EvaluateCell(string sheetName, string id, out bool touched)
     {
-        var outerTouched = _volatileTouched;
-        _volatileTouched = false;
-
-        ComputedValue value;
-
         // A reference to a sheet that does not exist is a STRUCTURAL failure (#REF!), fiel ao Excel — not a
         // thrown KeyNotFoundException that would abort a whole batch. Detected here (before indexing) it covers
         // the per-cell paths: CellReference.Evaluate and the cell-by-cell range enumerators, which all funnel
         // through GetCellValue.
         if (!Sheets.TryGetValue(sheetName, out var sheet))
         {
-            value = ComputedValue.Error(Error.Ref);
+            touched = false;
+            return ComputedValue.Error(Error.Ref);
         }
-        else
+
+        var expression = sheet[id];
+
+        // Literals never touch volatile state, references, or ConditionCache — bypass TLS state and pool
+        // rental completely for stored data cells (a StringValue with null Value falls through to blank→0).
+        switch (expression)
         {
-            // Compute outside the store (the formula recurses back in), then the caller stores it.
-            var expression = sheet[id];
-            var conditions = EvaluationContext.ConditionCache.Rent();
-            var context = new EvaluationContext(this, sheetName, id, conditions);
+            case NumberValue number:
+                touched = false;
+                return ComputedValue.Number(number.Value);
 
-            try
-            {
-                // CAPTURE, not plain Evaluate: NamedReferences.CaptureValue is already the rule "a top-level node
-                // that DENOTES a range is a reference value, not #VALUE!" (it is what a defined name and a LET
-                // binding go through), so reusing it makes the cell boundary agree with them by construction.
-                // It is also what makes a bare =A1:A3 reachable at all — RangeReference.Evaluate returns #VALUE!
-                // before the boundary could ever see a reference, and that #VALUE! is indistinguishable from a
-                // real one.
-                value = NamedReferences.CaptureValue(expression, context);
+            case BlankValue:
+                touched = false;
+                return ComputedValue.Blank;
 
-                // Excel's implicit intersection ("@"): a cell whose FINAL value is a reference shows the
-                // reference's cell on THIS cell's own row/column instead of an error, and a reference-kind value
-                // therefore never escapes as a cell value — this is where it stops. Order is load-bearing:
-                // capture → intersect → blank→0 below, so =A:A on row 7 with A7 empty yields 0 like Excel while
-                // a genuinely empty cell (a BlankValue expression) still stays blank.
-                if (value.TryGetReference(out var boundaryReference))
-                {
-                    value = ImplicitIntersection.Apply(boundaryReference, context);
-                }
-            }
-            finally
-            {
-                EvaluationContext.ConditionCache.Return(conditions);
-            }
+            case StringValue { Value: { } text }:
+                touched = false;
+                return ComputedValue.Text(text);
 
-            // Excel parity — a formula result is NEVER blank at the CELL boundary: when a cell that HAS content
-            // (its expression is not the empty BlankValue) evaluates to blank (e.g. =Sheet2!F10 with F10 empty,
-            // or =IF(TRUE, F10)), Excel displays 0, so the coerced 0 is what enters the cache. A truly empty
-            // cell (BlankValue expression) stays blank. The coercion is the CELL's, not the expression's:
-            // Expression.Evaluate keeps blank INTERNALLY (blank still compares as ""/0/FALSE inside an
-            // expression), so it is intentionally NOT touched here.
-            if (expression is not BlankValue && value.Kind == ComputedValueKind.Blank)
-            {
-                value = ComputedValue.Number(0);
-            }
+            case BooleanValue boolean:
+                touched = false;
+                return ComputedValue.Boolean(boolean.Value);
+
+            case ErrorValue error:
+                touched = false;
+                return ComputedValue.Error(error.AsError());
+        }
+
+        var outerTouched = _volatileTouched;
+        _volatileTouched = false;
+
+        // Compute outside the store (the formula recurses back in), then the caller stores it.
+        var conditions = EvaluationContext.ConditionCache.Rent(out var pool);
+        var context = new EvaluationContext(this, sheetName, id, conditions);
+
+        // CAPTURE, not plain Evaluate: NamedReferences.CaptureValue is already the rule "a top-level node
+        // that DENOTES a range is a reference value, not #VALUE!" (it is what a defined name and a LET
+        // binding go through), so reusing it makes the cell boundary agree with them by construction.
+        // It is also what makes a bare =A1:A3 reachable at all — RangeReference.Evaluate returns #VALUE!
+        // before the boundary could ever see a reference, and that #VALUE! is indistinguishable from a
+        // real one.
+        var value = NamedReferences.CaptureValue(expression, context);
+
+        // Excel's implicit intersection ("@"): a cell whose FINAL value is a reference shows the
+        // reference's cell on THIS cell's own row/column instead of an error, and a reference-kind value
+        // therefore never escapes as a cell value — this is where it stops. Order is load-bearing:
+        // capture → intersect → blank→0 below, so =A:A on row 7 with A7 empty yields 0 like Excel while
+        // a genuinely empty cell (a BlankValue expression) still stays blank.
+        if (value.TryGetReference(out var boundaryReference))
+        {
+            value = ImplicitIntersection.Apply(boundaryReference, context);
+        }
+
+        EvaluationContext.ConditionCache.Return(pool, conditions);
+
+        // Excel parity — a formula result is NEVER blank at the CELL boundary: when a cell that HAS content
+        // (its expression is not the empty BlankValue) evaluates to blank (e.g. =Sheet2!F10 with F10 empty,
+        // or =IF(TRUE, F10)), Excel displays 0, so the coerced 0 is what enters the cache. A truly empty
+        // cell (BlankValue expression) stays blank. The coercion is the CELL's, not the expression's:
+        // Expression.Evaluate keeps blank INTERNALLY (blank still compares as ""/0/FALSE inside an
+        // expression), so it is intentionally NOT touched here.
+        if (value.Kind == ComputedValueKind.Blank)
+        {
+            value = ComputedValue.Number(0);
         }
 
         touched = _volatileTouched;
