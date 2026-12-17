@@ -38,7 +38,7 @@ bump_from_tag() {
   check "after v3.22.0: $(printf '%s' "$message" | tr '\n' ' ')" "version=$expected resume=false" "$(release)"
 }
 
-cp "$root/GitVersion.yml" "$root/dotnet-tools.json" "$work/"
+cp "$root/GitVersion.yml" "$root/dotnet-tools.json" "$root/global.json" "$work/"
 cd "$work"
 git init -q -b main
 git config user.email test@example.com
