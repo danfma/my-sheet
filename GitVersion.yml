@@ -1,0 +1,13 @@
+# Version is calculated from Conventional Commits since the last v* tag (see CONTRIBUTING.md).
+calculation:
+  tag-prefix: 'v'
+  major-version-bump-message: '(^[a-z]+(\([\w\s\-,/.\\]*\))?!:)|((?m)^BREAKING[ -]CHANGE:)|(\+semver:\s?(breaking|major))'
+  minor-version-bump-message: '^feat(\([\w\s\-,/.\\]*\))?:'
+  patch-version-bump-message: '^(fix|perf)(\([\w\s\-,/.\\]*\))?:'
+  no-bump-message: '(?!(?s:.*)(?:(?m)^BREAKING[ -]CHANGE:|\+semver:\s?(?:breaking|major)))^(build|chore|ci|docs|refactor|revert|style|test)(\([\w\s\-,/.\\]*\))?:'
+  branches:
+    main:
+      label: ''
+      # Patch (not None) so a release after a tag is never lower than that tag.
+      increment: Patch
+      mode: ManualDeployment

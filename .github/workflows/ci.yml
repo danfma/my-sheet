@@ -6,16 +6,34 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
+
+      - name: Restore tools
+        run: dotnet tool restore
+
+      - name: Test versioning rules
+        run: scripts/test-versioning.sh
+
+      - name: Next version (preview)
+        run: dotnet gitversion --no-cache --no-fetch -v MajorMinorPatch
+
+      - name: Check formatting
+        run: dotnet csharpier check .
 
       - name: Build
         run: dotnet build Danfma.MySheet.slnx -c Release

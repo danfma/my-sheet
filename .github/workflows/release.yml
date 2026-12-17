@@ -1,52 +1,122 @@
 name: Release
 
-# Manual, separate from CI: does NOT publish on every push to main.
+# Manual two-stage release: GitVersion calculates the next stable version from Conventional
+# Commits since the last v* tag (scripts/release-version.sh). `release.yml` is bound by the
+# nuget.org Trusted Publishing policy: do not rename it.
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
-  release:
+  # Builds and packs with a read-only token and no persisted credentials.
+  pack:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    permissions:
-      contents: write # push the version bump commit + tag and create the GitHub release
-      id-token: write # OIDC token for NuGet trusted publishing
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      resume: ${{ steps.version.outputs.resume }}
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0 # full history so versionize can analyze conventional commits
-          # Push with an admin PAT, not the default GITHUB_TOKEN: the "Push commit and tag" step
-          # pushes directly to the protected `main`, and the branch ruleset only bypasses the
-          # Repository Admin role. GITHUB_TOKEN (github-actions[bot]) is not an admin, so its push is
-          # rejected by required status checks / code scanning. RELEASE_TOKEN is a fine-grained PAT of
-          # a repo admin, so its push matches the ruleset's admin bypass.
-          token: ${{ secrets.RELEASE_TOKEN }}
+          fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
 
-      - name: Configure git
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      - name: Restore tools
+        run: dotnet tool restore
 
-      - name: Install versionize
+      - name: Calculate version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          dotnet tool install --global Versionize
-          echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
+          scripts/release-version.sh | tee -a "$GITHUB_OUTPUT" > release.env
+          . ./release.env
 
-      # versionize (run at the repo root) bumps <Version> in every versioned csproj in lockstep
-      # (Danfma.MySheet + Danfma.MySheet.Excel), writes the root CHANGELOG.md, commits and tags (vX.Y.Z)
-      # locally. The commit/tag are only pushed AFTER a successful publish, so a failed publish leaves
-      # main clean.
-      - name: Bump version
-        run: versionize
+          if [ "$resume" = "true" ] && gh release view "v$version" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "::error::v$version is already released; there is nothing new to publish"
+            exit 1
+          fi
+
+      - name: Check formatting
+        run: dotnet csharpier check .
+
+      - name: Build
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: dotnet build Danfma.MySheet.slnx -c Release -p:Version="$VERSION"
+
+      - name: Test (core)
+        run: dotnet run --project tests/Danfma.MySheet.Tests/Danfma.MySheet.Tests.csproj -c Release --no-build
+
+      - name: Test (Excel interop)
+        run: dotnet run --project tests/Danfma.MySheet.Excel.Tests/Danfma.MySheet.Excel.Tests.csproj -c Release --no-build
 
       - name: Pack
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          dotnet pack Danfma.MySheet/Danfma.MySheet.csproj -c Release -o artifacts
-          dotnet pack Danfma.MySheet.Excel/Danfma.MySheet.Excel.csproj -c Release -o artifacts
+          dotnet pack Danfma.MySheet/Danfma.MySheet.csproj -c Release --no-build -o artifacts -p:Version="$VERSION"
+          dotnet pack Danfma.MySheet.Excel/Danfma.MySheet.Excel.csproj -c Release --no-build -o artifacts -p:Version="$VERSION"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages
+          path: artifacts/
+          if-no-files-found: error
+
+  # Publishes the packages built above after manual approval on the `release` environment.
+  # No checkout and no build: nothing third-party runs here.
+  publish:
+    needs: pack
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write # create the tag and the GitHub release
+      id-token: write # OIDC token for NuGet trusted publishing
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.pack.outputs.version }}
+      RESUME: ${{ needs.pack.outputs.resume }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: packages
+          path: artifacts
+
+      # The tag goes first: it is reversible, the nuget.org push is not. A re-run finds the tag
+      # on the same commit and resumes cleanly.
+      - name: Create tag
+        run: |
+          # Decide by exit status: on 404 `gh api` prints the error body to stdout and ignores --jq.
+          if obj_type="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$VERSION" --jq .object.type 2> /dev/null)"; then
+            obj_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$VERSION" --jq .object.sha)"
+            if [ "$obj_type" = "tag" ]; then
+              tag_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$obj_sha" --jq .object.sha)"
+            else
+              tag_sha="$obj_sha"
+            fi
+
+            if [ "$tag_sha" != "$GITHUB_SHA" ]; then
+              echo "::error::v$VERSION points to $tag_sha, not $GITHUB_SHA"
+              exit 1
+            fi
+
+            echo "v$VERSION already points to $GITHUB_SHA (resumed run)"
+          else
+            gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/v$VERSION" -f sha="$GITHUB_SHA" > /dev/null
+            echo "Created v$VERSION at $GITHUB_SHA"
+          fi
 
       - name: NuGet login (OIDC → temporary API key)
         id: login
@@ -54,19 +124,27 @@ jobs:
         with:
           user: ${{ secrets.NUGET_USER }} # your nuget.org username (profile name), NOT your email
 
-      - name: Publish to NuGet
-        run: >
-          dotnet nuget push artifacts/*.nupkg
-          --api-key ${{ steps.login.outputs.NUGET_API_KEY }}
-          --source https://api.nuget.org/v3/index.json
-          --skip-duplicate
-
-      - name: Push commit and tag
-        run: git push --follow-tags origin HEAD:main
-
-      - name: GitHub Release
+      # --skip-duplicate only on a resumed run (tag already points to HEAD, so any existing
+      # package on nuget.org came from this exact commit). Fresh releases fail on duplicates.
+      - name: Push to nuget.org
         env:
-          GH_TOKEN: ${{ github.token }}
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
         run: |
-          TAG="$(git describe --tags --abbrev=0)"
-          gh release create "$TAG" artifacts/*.nupkg --title "$TAG" --generate-notes
+          skip_duplicate=""
+          if [ "$RESUME" = "true" ]; then
+            skip_duplicate="--skip-duplicate"
+          fi
+
+          dotnet nuget push artifacts/*.nupkg \
+            --api-key "$NUGET_API_KEY" \
+            --source https://api.nuget.org/v3/index.json \
+            ${skip_duplicate:+"$skip_duplicate"}
+
+      - name: Create GitHub release
+        run: |
+          if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            exit 0
+          fi
+
+          gh release create "v$VERSION" artifacts/*.nupkg \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --title "v$VERSION"

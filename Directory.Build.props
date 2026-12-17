@@ -1,4 +1,9 @@
 <Project>
+  <PropertyGroup Label="Version">
+    <!-- Local fallback only. Releases pass -p:Version calculated by GitVersion (release.yml). -->
+    <Version Condition="'$(Version)' == ''">0.0.0-dev</Version>
+  </PropertyGroup>
+
   <!--
     Bootstrap Husky.Net git hooks on restore so a fresh clone (or CI) wires up
     core.hooksPath -> .husky automatically, with no manual `dotnet husky install`.
@@ -12,7 +17,7 @@
   <Target
     Name="HuskyInstall"
     BeforeTargets="Restore;CollectPackageReferences"
-    Condition="'$(HUSKY)' != '0' and '$(husky_skip_init)' == '' and '$(MSBuildProjectName)' == 'Danfma.MySheet'"
+    Condition="'$(CI)' != 'true' and '$(HUSKY)' != '0' and '$(husky_skip_init)' == '' and '$(MSBuildProjectName)' == 'Danfma.MySheet'"
   >
     <Exec
       Command="dotnet tool restore"
